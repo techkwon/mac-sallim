@@ -1,0 +1,37 @@
+#!/bin/zsh
+# swift build 결과물을 LSUIElement .app 번들로 묶는다 (Xcode 불필요).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+CONFIG="${1:-release}"
+# Documents 폴더 안의 .build 에서는 SwiftPM 빌드 DB(sqlite)가 "disk I/O error"를 내는 일이 있어
+# 빌드 중간 산출물은 캐시 폴더에 둔다.
+SCRATCH="${MACSALLIM_SCRATCH:-$HOME/Library/Caches/macsallim-build}"
+swift build -c "$CONFIG" --scratch-path "$SCRATCH"
+BIN_DIR="$(swift build -c "$CONFIG" --scratch-path "$SCRATCH" --show-bin-path)"
+APP="build/MacSallim.app"
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp "$BIN_DIR/MacSallim" "$APP/Contents/MacOS/MacSallim"
+cp "$BIN_DIR/MacSallimGuard" "$APP/Contents/MacOS/MacSallimGuard"
+cp scripts/lid-helper.sh "$APP/Contents/Resources/lid-helper.sh"
+cat > "$APP/Contents/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key><string>com.techkwon.macsallim</string>
+    <key>CFBundleName</key><string>MacSallim</string>
+    <key>CFBundleDisplayName</key><string>맥살림</string>
+    <key>CFBundleExecutable</key><string>MacSallim</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>0.1.0</string>
+    <key>CFBundleVersion</key><string>1</string>
+    <key>LSMinimumSystemVersion</key><string>13.0</string>
+    <key>LSUIElement</key><true/>
+    <key>NSHighResolutionCapable</key><true/>
+</dict>
+</plist>
+PLIST
+codesign --force --sign - "$APP/Contents/MacOS/MacSallimGuard" >/dev/null 2>&1 || echo "경고: 감시 프로그램 ad-hoc 서명 실패"
+codesign --force --sign - "$APP" >/dev/null 2>&1 || echo "경고: ad-hoc 서명 실패"
+echo "$APP"
