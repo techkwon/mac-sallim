@@ -464,3 +464,7 @@ sudo rm -f /private/etc/sudoers.d/macsallim-lid /Library/LaunchDaemons/com.techk
 ## 만든 사람
 
 테크권(TechKwon). 쓰던 유틸리티 앱들을 하나로 줄이려고 만들었습니다. 고칠 점은 [이슈](https://github.com/techkwon/mac-sallim/issues)로 알려 주세요.
+
+## 라이선스
+
+[MIT 라이선스](LICENSE)입니다. 자유롭게 쓰고 고치고 나눠도 됩니다. 보증은 없으니 덮개 모드처럼 과열 위험이 있는 기능은 각자 책임으로 써 주세요.
