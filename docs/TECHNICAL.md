@@ -343,7 +343,8 @@ scripts/verify-lid.sh    기능 2 확인
 
 09:13에는 한도 80·잔량 80%였는데 09:32에는 91%·충전 중이었다. 그때 읽은 값은 `getMCLLimit` 100, `isMCLCurrentlyEnabled` 3, `pmset -g battlimit`은 "No battery level limits set"이었다.
 같은 상태를 `temporarilyDisableMCL:`로 다시 만들 수 있었다. macOS의 "지금 완전히 충전"(다음 날까지 한도 무시)과 같은 상태다.
-누가 눌렀는지는 기록에서 찾지 못했다. 맥살림에는 이 호출이 없고, `PowerUIAgent` 로그에도 남은 것이 없다.
+사용자가 가득 채우려고 직접 바꾼 것이었다(나중에 확인). 고장이 아니었으므로 시험으로 80을 걸었던 것은 원래 상태(임시 해제, 100)로 되돌렸고, 약 1분 뒤 충전이 다시 시작됐다.
+아래는 그 과정에서 알게 된 동작이다.
 
 - `setMCLLimit:80`을 다시 부르면 임시 해제가 풀린다(상태 3 → 1, battlimit에 `manualChargeLimit` 80). 약 20초 뒤 `charging` → `AC attached; not charging`.
 - 앱은 이제 이 상태를 구분해 메뉴에 "충전 한도 임시 해제됨(가득 충전)"이라고 보여 준다(`ChargeLimiter.isTemporarilyDisabled`).
