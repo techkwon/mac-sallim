@@ -42,6 +42,64 @@ func runCommand(_ path: String, _ arguments: [String]) -> ShellResult {
     return ShellResult(status: p.terminationStatus, output: String(data: data, encoding: .utf8) ?? "")
 }
 
+// MARK: - 시험용 모의 입력
+
+/// 안전장치를 실제 상황 없이 시험하기 위한 모의 입력. `MacSallim --sim lid=closed,ac=off,battery=5` 로 넣고
+/// `--sim clear` 로 지운다. 센서 값만 바꿔치기하고, 그 뒤의 판단과 pmset 변경은 실제로 일어난다.
+enum Simulation {
+    static var lidClosed: Bool?
+    static var onAC: Bool?
+    static var batteryPercent: Int?
+    static var thermalSerious: Bool?
+    /// true 면 `pmset sleepnow` 를 실제로 부르지 않고 횟수만 센다
+    static var drySleep = false
+    static var sleepRequests = 0
+
+    static var isActive: Bool {
+        lidClosed != nil || onAC != nil || batteryPercent != nil || thermalSerious != nil || drySleep
+    }
+
+    static func clear() {
+        lidClosed = nil; onAC = nil; batteryPercent = nil; thermalSerious = nil
+        drySleep = false; sleepRequests = 0
+    }
+
+    /// "lid=closed,ac=off,battery=5,thermal=serious,sleep=dry" 형식
+    static func apply(_ spec: String) {
+        if spec == "clear" { clear(); return }
+        for pair in spec.split(separator: ",") {
+            let kv = pair.split(separator: "=", maxSplits: 1).map(String.init)
+            guard kv.count == 2 else { continue }
+            switch (kv[0], kv[1]) {
+            case ("lid", "closed"): lidClosed = true
+            case ("lid", "open"): lidClosed = false
+            case ("lid", "real"): lidClosed = nil
+            case ("ac", "on"): onAC = true
+            case ("ac", "off"): onAC = false
+            case ("ac", "real"): onAC = nil
+            case ("battery", "real"): batteryPercent = nil
+            case ("battery", let v): batteryPercent = Int(v)
+            case ("thermal", "serious"): thermalSerious = true
+            case ("thermal", "normal"): thermalSerious = false
+            case ("thermal", "real"): thermalSerious = nil
+            case ("sleep", "dry"): drySleep = true
+            case ("sleep", "real"): drySleep = false
+            default: break
+            }
+        }
+    }
+
+    static var summary: String {
+        var parts: [String] = []
+        if let v = lidClosed { parts.append("lid=\(v ? "closed" : "open")") }
+        if let v = onAC { parts.append("ac=\(v ? "on" : "off")") }
+        if let v = batteryPercent { parts.append("battery=\(v)") }
+        if let v = thermalSerious { parts.append("thermal=\(v ? "serious" : "normal")") }
+        if drySleep { parts.append("sleep=dry") }
+        return parts.joined(separator: ",")
+    }
+}
+
 // MARK: - 전원·덮개 상태
 
 struct PowerStatus {
@@ -66,10 +124,18 @@ enum SystemState {
             status.batteryPercent = Int((Double(current) / Double(max) * 100).rounded())
             status.isCharging = desc[kIOPSIsChargingKey] as? Bool ?? false
         }
+        if let v = Simulation.onAC { status.onAC = v }
+        if let v = Simulation.batteryPercent { status.batteryPercent = v }
         return status
     }
 
+    static func thermalSerious() -> Bool {
+        if let v = Simulation.thermalSerious { return v }
+        return ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
+    }
+
     static func lidClosed() -> Bool {
+        if let v = Simulation.lidClosed { return v }
         let root = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
         guard root != 0 else { return false }
         defer { IOObjectRelease(root) }

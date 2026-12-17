@@ -68,6 +68,7 @@ final class LidSleepBlocker {
     var guardRunning: Bool { guardProcess?.isRunning ?? false }
 
     func sleepNow() {
+        if Simulation.drySleep { Simulation.sleepRequests += 1; return }
         runCommand("/usr/bin/pmset", ["sleepnow"])
     }
 

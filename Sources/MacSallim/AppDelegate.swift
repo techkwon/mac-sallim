@@ -366,7 +366,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         var battery: [String] = []
         if let percent = power.batteryPercent { battery.append("배터리 \(percent)%") }
         battery.append(!power.onAC ? "배터리 사용 중" : (power.isCharging ? "충전 중" : "전원 연결 · 충전 안 함"))
-        battery.append(limit.map { $0 >= 100 ? "충전 한도 없음(100%)" : "충전 한도 \($0)%" } ?? "충전 한도 지원 안 함")
+        if charge.isTemporarilyDisabled {
+            // 배터리 메뉴나 시스템 설정에서 "지금 완전히 충전"을 고른 상태. 한도를 다시 고르면 풀린다.
+            battery.append("충전 한도 임시 해제됨(가득 충전)")
+        } else {
+            battery.append(limit.map { $0 >= 100 ? "충전 한도 없음(100%)" : "충전 한도 \($0)%" } ?? "충전 한도 지원 안 함")
+        }
         batteryLine.title = battery.joined(separator: " · ")
         chargeItem.isEnabled = limit != nil
         keepEightyItem.isEnabled = limit != nil
@@ -396,6 +401,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         dict["isCharging"] = power.isCharging
         dict["keepEighty"] = Settings.keepEighty
+        dict["chargeLimitTemporarilyDisabled"] = charge.isTemporarilyDisabled
+        dict["loginItem"] = SMAppService.mainApp.status == .enabled
+        dict["bundlePath"] = Bundle.main.bundlePath
+        dict["sleepDisabledByUs"] = lid.isActive
+        if Simulation.isActive {
+            dict["simulation"] = Simulation.summary
+            dict["simulatedSleepRequests"] = Simulation.sleepRequests
+        }
         if let chargeLimit { dict["chargeLimit"] = chargeLimit }
         dict["hideEnabled"] = hider.isEnabled
         if let f = hider.separatorFrame { dict["dividerFrame"] = "x=\(Int(f.minX)) w=\(Int(f.width))" }
@@ -535,7 +548,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if lid.isActive {
             if closed, !power.onAC, let percent = power.batteryPercent, percent <= Settings.batteryThreshold {
                 turnEverythingOff(reason: "덮개가 닫힌 채 배터리가 \(percent)%라서 덮개 모드를 끄고 재웠어요.")
-            } else if closed, ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue {
+            } else if closed, SystemState.thermalSerious() {
                 turnEverythingOff(reason: "덮개가 닫힌 채 과열 신호가 와서 덮개 모드를 끄고 재웠어요.")
             } else if Settings.acOnly, !power.onAC {
                 lid.deactivate()
@@ -765,6 +778,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case "hide-sim-in": hider.simulatedMouseInBar = true
         case "hide-sim-out": hider.simulatedMouseInBar = false
         case "hide-sim-real": hider.simulatedMouseInBar = nil
+        case "login-on", "login-off":
+            do {
+                if command == "login-on" {
+                    if SMAppService.mainApp.status == .enabled { try? SMAppService.mainApp.unregister() }
+                    try SMAppService.mainApp.register()
+                } else {
+                    try SMAppService.mainApp.unregister()
+                }
+                note = nil
+            } catch {
+                note = "로그인 항목을 바꾸지 못했어요: \(error.localizedDescription)"
+            }
+            refresh()
+        case let c where c.hasPrefix("sim="):
+            Simulation.apply(String(c.dropFirst("sim=".count)))
+            safetyCheck()
+            refresh()
         case let c where c.hasPrefix("charge-"):
             if let percent = Int(c.dropFirst("charge-".count)), chargeLimits.contains(percent) { setChargeLimit(percent) }
         case let c where c.hasPrefix("drag="):

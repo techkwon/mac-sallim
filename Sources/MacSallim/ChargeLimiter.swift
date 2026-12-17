@@ -21,6 +21,8 @@ final class ChargeLimiter {
     private static let getSel = NSSelectorFromString("getMCLLimitWithError:")
     private static let setSel = NSSelectorFromString("setMCLLimit:error:")
     private static let listSel = NSSelectorFromString("availableChargeLimitsWithError:")
+    private static let stateSel = NSSelectorFromString("isMCLCurrentlyEnabled:")
+    private typealias StateFn = @convention(c) (AnyObject, Selector, UnsafeMutablePointer<NSError?>) -> UInt64
 
     init() {
         dlopen("/System/Library/PrivateFrameworks/PowerUI.framework/PowerUI", RTLD_NOW)
@@ -54,6 +56,15 @@ final class ChargeLimiter {
         let value = Int(f(client, Self.getSel, &error))
         guard error == nil, (50...100).contains(value) else { return nil }
         return value
+    }
+
+    /// 한도가 ‘임시 해제’(배터리 메뉴·시스템 설정의 "지금 완전히 충전", 다음 날까지) 상태인가.
+    /// 이 맥에서 잰 값: 한도 없음 0, 한도 적용 중 1, 임시 해제 3. 임시 해제 중에는 currentLimit 이 100 으로 읽힌다.
+    var isTemporarilyDisabled: Bool {
+        guard let client, isSupported, client.responds(to: Self.stateSel) else { return false }
+        var error: NSError?
+        let f = unsafeBitCast(client.method(for: Self.stateSel), to: StateFn.self)
+        return f(client, Self.stateSel, &error) == 3 && error == nil
     }
 
     /// 시스템이 받아 주는 한도 목록(이 맥에서는 80·85·90·95·100)

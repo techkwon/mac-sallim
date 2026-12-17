@@ -3,7 +3,7 @@ import AppKit
 let commandNotification = Notification.Name("com.techkwon.macsallim.command")
 let knownCommands = ["awake-on", "awake-off", "awake-toggle", "lid-on", "lid-off", "all-off",
                      "charge-80", "charge-85", "charge-90", "charge-95", "charge-100", "keep80-on", "keep80-off",
-                     "hide-on", "hide-off", "hide-sim-in", "hide-sim-out", "hide-sim-real"]
+                     "hide-on", "hide-off", "hide-sim-in", "hide-sim-out", "hide-sim-real", "login-on", "login-off"]
 
 // 명령줄 조작: 실행 중인 맥살림에 명령을 보낸다(스크립트·단축어용).
 //   MacSallim --cmd awake-on|awake-off|awake-toggle|lid-on|lid-off|all-off
@@ -27,6 +27,14 @@ if let i = arguments.firstIndex(of: "--drag") {
     guard xs.count == 2 else { print("usage: MacSallim --drag <x1>,<x2>"); exit(2) }
     DistributedNotificationCenter.default().postNotificationName(
         commandNotification, object: "drag=\(xs[0]),\(xs[1])", userInfo: nil, deliverImmediately: true)
+    RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+    exit(0)
+}
+// 안전장치 시험: MacSallim --sim lid=closed,ac=off,battery=5,sleep=dry  /  --sim clear
+if let i = arguments.firstIndex(of: "--sim") {
+    guard i + 1 < arguments.count else { print("usage: MacSallim --sim lid=closed,ac=off,battery=5,thermal=serious,sleep=dry | clear"); exit(2) }
+    DistributedNotificationCenter.default().postNotificationName(
+        commandNotification, object: "sim=" + arguments[i + 1], userInfo: nil, deliverImmediately: true)
     RunLoop.current.run(until: Date().addingTimeInterval(0.3))
     exit(0)
 }
