@@ -685,20 +685,24 @@ struct BatteryPanel: View {
             }
 
             Divider()
-            HStack {
-                if let h = r.healthPercent { Text("배터리 건강 \(h)%") }
-                if let c = r.cycleCount { Text("· 충전 \(c)회") }
-                Spacer()
-            }
-            .font(.system(size: 10)).foregroundStyle(.secondary)
-            // 두 줄로 나눈다: 한 줄에 넷을 넣으면 패널 너비를 넘어 전체 배치가 밀린다
-            HStack(spacing: 6) {
-                pill(model.awake ? "sun.max.fill" : "moon.zzz", "화면 켜 두기", model.awake, wide: true) { model.onToggleAwake?() }
-                pill(model.lid ? "laptopcomputer" : "laptopcomputer.slash", "덮개 닫아도 켜 두기", model.lid, wide: true) { model.onToggleLid?() }
-            }
-            HStack(spacing: 6) {
-                pill(r.lowPowerMode ? "leaf.fill" : "leaf", "저전력 모드", r.lowPowerMode, wide: true) { model.onToggleLowPower?() }
-                pill("gearshape.fill", "설정", false, wide: true) { model.onSettings?() }
+            // 아래 줄: 왼쪽에 배터리 건강, 오른쪽에 아이콘 버튼. 설명은 마우스를 올리면 나온다.
+            HStack(spacing: 7) {
+                VStack(alignment: .leading, spacing: 1) {
+                    if let h = r.healthPercent { Text("배터리 건강 \(h)%") }
+                    if let c = r.cycleCount { Text("충전 \(c)회") }
+                }
+                .font(.system(size: 10)).foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+                iconButton(model.awake ? "sun.max.fill" : "sun.max", model.awake,
+                           model.awake ? "화면 켜 두기: 켜짐\n화면이 꺼지지 않고 맥이 잠들지 않아요. 누르면 꺼요."
+                                       : "화면 켜 두기: 꺼짐\n누르면 화면이 꺼지지 않고 맥이 잠들지 않아요.") { model.onToggleAwake?() }
+                iconButton(model.lid ? "laptopcomputer" : "laptopcomputer.slash", model.lid,
+                           model.lid ? "덮개 닫아도 깨어 있기: 켜짐\n덮개를 닫아도 작업이 계속 돌아가요. 가방에 넣기 전에 꺼 주세요."
+                                     : "덮개 닫아도 깨어 있기: 꺼짐\n누르면 덮개를 닫아도 맥이 잠들지 않아요.") { model.onToggleLid?() }
+                iconButton(r.lowPowerMode ? "leaf.fill" : "leaf", r.lowPowerMode,
+                           r.lowPowerMode ? "저전력 모드: 켜짐\n맥이 쓰는 전력을 줄이는 중이에요. 누르면 꺼요."
+                                          : "저전력 모드: 꺼짐\n누르면 맥이 쓰는 전력을 줄여 배터리가 오래 가요.") { model.onToggleLowPower?() }
+                iconButton("gearshape.fill", false, "설정\n메뉴 막대와 패널에 보일 것을 고르고 캐릭터를 바꿔요.") { model.onSettings?() }
             }
             .font(.system(size: 10)).foregroundStyle(.secondary)
         }
@@ -706,20 +710,19 @@ struct BatteryPanel: View {
         .background(Aurora(time: time, colors: colors))
     }
 
-    /// 패널 아래의 알약 버튼. 켜져 있으면 노란색.
-    private func pill(_ symbol: String, _ title: String, _ on: Bool, wide: Bool = false, _ action: @escaping () -> Void) -> some View {
+    /// 패널 아래의 동그란 아이콘 버튼. 켜져 있으면 노란색이고, 마우스를 올리면 설명이 나온다.
+    private func iconButton(_ symbol: String, _ on: Bool, _ help: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 4) {
-                Image(systemName: symbol).font(.system(size: 10))
-                Text(title).font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
-            }
-            .frame(maxWidth: wide ? .infinity : nil)
-            .padding(.horizontal, 8).padding(.vertical, 5)
-            .background(Capsule().fill(on ? Color(nsColor: Pastel.yellow) : Color.primary.opacity(0.09)))
-            .foregroundStyle(on ? Color(nsColor: Pastel.ink) : Color.primary)
-            .contentShape(Capsule())
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .semibold))
+                .frame(width: 32, height: 32)
+                .background(Circle().fill(on ? Color(nsColor: Pastel.yellow) : Color.primary.opacity(0.09)))
+                .foregroundStyle(on ? Color(nsColor: Pastel.ink) : Color.primary.opacity(0.75))
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .help(help)
+        .accessibilityLabel(help)
     }
 
     // 시스템: CPU, 메모리, 저장 공간
