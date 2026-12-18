@@ -51,6 +51,9 @@ enum Simulation {
     static var onAC: Bool?
     static var batteryPercent: Int?
     static var thermalSerious: Bool?
+    /// 배터리 표시기 화면 시험용
+    static var charging: Bool?
+    static var lowPower: Bool?
     /// true 면 `pmset sleepnow` 를 실제로 부르지 않고 횟수만 센다
     static var drySleep = false
     static var sleepRequests = 0
@@ -61,6 +64,7 @@ enum Simulation {
 
     static func clear() {
         lidClosed = nil; onAC = nil; batteryPercent = nil; thermalSerious = nil
+        charging = nil; lowPower = nil
         drySleep = false; sleepRequests = 0
     }
 
@@ -82,6 +86,12 @@ enum Simulation {
             case ("thermal", "serious"): thermalSerious = true
             case ("thermal", "normal"): thermalSerious = false
             case ("thermal", "real"): thermalSerious = nil
+            case ("charging", "on"): charging = true
+            case ("charging", "off"): charging = false
+            case ("charging", "real"): charging = nil
+            case ("lowpower", "on"): lowPower = true
+            case ("lowpower", "off"): lowPower = false
+            case ("lowpower", "real"): lowPower = nil
             case ("sleep", "dry"): drySleep = true
             case ("sleep", "real"): drySleep = false
             default: break
@@ -95,6 +105,8 @@ enum Simulation {
         if let v = onAC { parts.append("ac=\(v ? "on" : "off")") }
         if let v = batteryPercent { parts.append("battery=\(v)") }
         if let v = thermalSerious { parts.append("thermal=\(v ? "serious" : "normal")") }
+        if let v = charging { parts.append("charging=\(v ? "on" : "off")") }
+        if let v = lowPower { parts.append("lowpower=\(v ? "on" : "off")") }
         if drySleep { parts.append("sleep=dry") }
         return parts.joined(separator: ",")
     }
@@ -176,6 +188,7 @@ enum Settings {
             "heatWarningAcknowledged": false,
             "keepEighty": false,
             "hideMenuBarIcons": false,
+            "showBattery": true,
         ])
     }
 
@@ -223,6 +236,10 @@ enum Settings {
     static var hideMenuBarIcons: Bool {
         get { d.bool(forKey: "hideMenuBarIcons") }
         set { d.set(newValue, forKey: "hideMenuBarIcons") }
+    }
+    static var showBattery: Bool {
+        get { d.bool(forKey: "showBattery") }
+        set { d.set(newValue, forKey: "showBattery") }
     }
     static var heatWarningAcknowledged: Bool {
         get { d.bool(forKey: "heatWarningAcknowledged") }

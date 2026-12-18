@@ -204,6 +204,17 @@ defaults write com.techkwon.macsallim CollapsedLength -float 700
 
 프로토타입 폴더는 원본 그대로 뒀다.
 
+## 기능 5 — 배터리 표시기와 전력 패널
+
+- 값은 IORegistry 의 `AppleSmartBattery` 에서 읽는다(권한 없음). 충전기 최대 와트 `AdapterDetails.Watts`, 들어오는 전력 `PowerTelemetryData.SystemPowerIn`, 맥이 쓰는 전력 `SystemLoad`, 배터리 전력 `BatteryPower`(모두 mW), 예상 시간 `AvgTimeToFull`·`AvgTimeToEmpty`(65535 는 계산 중), 건강은 `BatteryData.AppleRawMaxCapacity / DesignCapacity`.
+- 한도가 100 미만이면 한도까지 남은 시간을 `(한도 용량 − 지금 용량) / 충전 전류`로 어림한다.
+- 앱별 수치는 `top -l 2 -o power -stats pid,power` 의 둘째 표본이다(에너지 영향 점수, 와트가 아님). 이름은 `ps` 로 다시 읽고 같은 이름은 합친다. 앱별 와트는 `powermetrics`(root)가 있어야 해서 쓰지 않았다.
+- Wi-Fi 는 CoreWLAN(`rssiValue`, `transmitRate`, `wlanChannel`)과 `getifaddrs` 의 인터페이스 바이트 카운터 차이로 구한다. 이름(`ssid`)은 위치 권한이 없으면 nil 이다.
+- 패널은 SwiftUI(`TimelineView` + `Canvas`)로 그리고, 닫혀 있으면 `paused` 로 멈춘다. 이 맥에서 잰 CPU: 닫힘 0%, 열림 약 22%.
+- 명령줄 도구만 있는 환경에서는 `@State` 매크로 플러그인이 없어 빌드가 실패한다. 그래서 화면 상태를 `ObservableObject` 에 둔다.
+- 색 시험: `--sim charging=on`, `--sim lowpower=on`, `--sim ac=off,battery=15`, 패널 열기 `--cmd battery-panel`.
+- 확인한 것: 상태별 아이콘 색 네 가지(모의 입력), 패널 표시, 껐다 켜도 자리 유지, Wi-Fi 값 표시. 확인하지 못한 것: 실제 충전 중의 100%까지 예상 시간 표시, 실제 저전력 모드, 패널에서 한도 버튼 누르기.
+
 ## 필요한 권한 한눈에
 
 | 기능 | 권한 |

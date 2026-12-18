@@ -7,6 +7,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let recorder = HotKeyRecorder()
     private let charge = ChargeLimiter()
     private let hider = MenuBarHider()
+    private let batteryIndicator = BatteryIndicator()
+    private var batteryItem: NSMenuItem!
+    /// 배터리 표시기의 첫 자리: 앱 아이콘 바로 왼쪽(구분선보다는 오른쪽이라 숨김 대상이 아니다)
+    static let batterySeedPosition = 70.0
 
     private var statusItem: NSStatusItem!
     private let menu = NSMenu()
@@ -68,6 +72,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         chargeLimits = charge.availableLimits()
         buildMenu()
+
+        batteryIndicator.limitProvider = { [weak self] in
+            guard let self else { return (nil, false) }
+            return (self.charge.currentLimit(), self.charge.isTemporarilyDisabled)
+        }
+        batteryIndicator.model.limits = chargeLimits.sorted()
+        batteryIndicator.model.onSelectLimit = { [weak self] value in self?.setChargeLimit(value) }
+        batteryIndicator.setEnabled(Settings.showBattery, seedPosition: Self.batterySeedPosition)
 
         // 기능 4: 구분선은 앱 아이콘보다 왼쪽에 놓여야 앱 아이콘이 숨김 대상이 되지 않는다.
         MenuBarHider.seedPosition(Self.dividerSeedPosition, for: MenuBarHider.autosaveName)
@@ -174,6 +186,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         chargeItem.submenu = chargeMenu
         keepEightyItem = item("전원 연결 중 80% 유지", #selector(toggleKeepEighty))
         hideItem = item("메뉴 막대 아이콘 숨기기", #selector(toggleHide))
+        batteryItem = item("배터리 표시기 (누르면 전력 패널)", #selector(toggleBattery))
 
         awakeItem = item("화면 켜 두기", #selector(toggleAwake))
         lidItem = item("덮개 닫아도 깨어 있기", #selector(toggleLid))
@@ -209,7 +222,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for i in [statusLine, noteLine, .separator(),
                   awakeItem!, lidItem!, heatLine, .separator(),
                   durationItem, lidSettings, .separator(),
-                  batteryLine, chargeItem!, keepEightyItem!, .separator(),
+                  batteryLine, chargeItem!, keepEightyItem!, batteryItem!, .separator(),
                   hideItem!, hideHelpLine, .separator(),
                   clickItem!, hotKeyItem!, hotKeyClearItem!, loginItem!, .separator(),
                   item("맥살림 종료", #selector(quit))] {
@@ -380,6 +393,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         // 기능 4
         hideItem.state = hider.isEnabled ? .on : .off
+        batteryItem.state = batteryIndicator.isEnabled ? .on : .off
+        batteryIndicator.refresh()
         hideHelpLine.isHidden = !hider.isEnabled
 
         writeStatus(power: power, chargeLimit: limit)
@@ -401,6 +416,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         dict["isCharging"] = power.isCharging
         dict["keepEighty"] = Settings.keepEighty
+        dict["batteryIndicator"] = batteryIndicator.isEnabled
+        dict["batteryIndicatorFrame"] = batteryIndicator.frameDescription
+        dict["batteryPanelOpen"] = batteryIndicator.isPanelOpen
         dict["chargeLimitTemporarilyDisabled"] = charge.isTemporarilyDisabled
         dict["loginItem"] = SMAppService.mainApp.status == .enabled
         dict["bundlePath"] = Bundle.main.bundlePath
@@ -646,6 +664,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: - 기능 4: 메뉴 막대 아이콘 숨기기
 
+    @objc private func toggleBattery() {
+        setBattery(!batteryIndicator.isEnabled)
+    }
+
+    private func setBattery(_ on: Bool) {
+        Settings.showBattery = on
+        batteryIndicator.setEnabled(on, seedPosition: Self.batterySeedPosition)
+        refresh()
+    }
+
     @objc private func toggleHide() {
         setHide(!hider.isEnabled)
     }
@@ -778,6 +806,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case "hide-sim-in": hider.simulatedMouseInBar = true
         case "hide-sim-out": hider.simulatedMouseInBar = false
         case "hide-sim-real": hider.simulatedMouseInBar = nil
+        case "battery-on": setBattery(true)
+        case "battery-off": setBattery(false)
+        case "battery-panel": batteryIndicator.togglePanel(); refresh()
         case "login-on", "login-off":
             do {
                 if command == "login-on" {

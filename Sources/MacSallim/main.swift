@@ -3,7 +3,7 @@ import AppKit
 let commandNotification = Notification.Name("com.techkwon.macsallim.command")
 let knownCommands = ["awake-on", "awake-off", "awake-toggle", "lid-on", "lid-off", "all-off",
                      "charge-80", "charge-85", "charge-90", "charge-95", "charge-100", "keep80-on", "keep80-off",
-                     "hide-on", "hide-off", "hide-sim-in", "hide-sim-out", "hide-sim-real", "login-on", "login-off"]
+                     "hide-on", "hide-off", "hide-sim-in", "hide-sim-out", "hide-sim-real", "login-on", "login-off", "battery-on", "battery-off", "battery-panel"]
 
 // 명령줄 조작: 실행 중인 맥살림에 명령을 보낸다(스크립트·단축어용).
 //   MacSallim --cmd awake-on|awake-off|awake-toggle|lid-on|lid-off|all-off
