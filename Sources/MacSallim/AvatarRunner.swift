@@ -12,7 +12,10 @@ final class AvatarRunner: NSObject {
             .appendingPathComponent("Library/Application Support/MacSallim/Avatars", isDirectory: true)
     }
 
-    var onClick: ((NSView) -> Void)?
+    /// (버튼, 오른쪽 클릭인가)
+    var onClick: ((NSView, Bool) -> Void)?
+    private let badgeLayer = CALayer()
+    private var badgeSymbol = ""
     private var item: NSStatusItem?
     private var frames: [NSImage] = []
     /// 그림을 넘기는 레이어. 넘기는 일은 화면 서버가 하므로 앱은 CPU 를 거의 쓰지 않는다.
@@ -112,6 +115,7 @@ final class AvatarRunner: NSObject {
             if let button = it.button {
                 button.target = self
                 button.action = #selector(clicked)
+                button.sendAction(on: [.leftMouseUp, .rightMouseUp])
                 button.imagePosition = .imageOnly
                 button.setAccessibilityLabel("달리는 캐릭터")
             }
@@ -127,6 +131,7 @@ final class AvatarRunner: NSObject {
     func hide() {
         spriteLayer.removeAllAnimations()
         spriteLayer.removeFromSuperlayer()
+        badgeLayer.removeFromSuperlayer()
         cpuTimer?.invalidate(); cpuTimer = nil
         if let it = item { NSStatusBar.system.removeStatusItem(it) }
         item = nil
@@ -134,7 +139,10 @@ final class AvatarRunner: NSObject {
     }
 
     @objc private func clicked() {
-        if let button = item?.button { onClick?(button) }
+        guard let button = item?.button else { return }
+        let event = NSApp.currentEvent
+        let right = event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true
+        onClick?(button, right)
     }
 
     /// 기준 속도(1배)는 초당 4장. 레이어의 speed 를 바꿔 빠르기를 조절한다.
@@ -193,6 +201,35 @@ final class AvatarRunner: NSObject {
         cpuPercent = system.cpu()
         item?.button?.toolTip = String(format: "CPU %.0f%%", cpuPercent)
         applySpeed()
+    }
+
+    var buttonView: NSView? { item?.button }
+
+    /// 캐릭터 오른쪽 위에 작은 표식을 붙인다(화면 켜 두기 = 해, 덮개 모드 = 노트북). 빈 문자열이면 뗀다.
+    func setBadge(_ symbol: String) {
+        guard symbol != badgeSymbol || (!symbol.isEmpty && badgeLayer.superlayer == nil) else { return }
+        badgeSymbol = symbol
+        guard let button = item?.button, !symbol.isEmpty else { badgeLayer.removeFromSuperlayer(); return }
+        let config = NSImage.SymbolConfiguration(pointSize: 8, weight: .heavy)
+            .applying(NSImage.SymbolConfiguration(paletteColors: [Pastel.yellow]))
+        guard let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.withSymbolConfiguration(config) else { return }
+        let size = NSSize(width: 11, height: 11)
+        let canvas = NSImage(size: size, flipped: false) { rect in
+            NSColor.black.withAlphaComponent(0.55).setFill()
+            NSBezierPath(ovalIn: rect).fill()
+            image.draw(in: rect.insetBy(dx: 1.6, dy: 1.6))
+            return true
+        }
+        button.wantsLayer = true
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        badgeLayer.contents = canvas.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        badgeLayer.contentsScale = 2
+        badgeLayer.frame = NSRect(x: button.bounds.width - size.width - 1, y: button.isFlipped ? 1 : button.bounds.height - size.height - 1,
+                                  width: size.width, height: size.height)
+        if badgeLayer.superlayer !== button.layer { button.layer?.addSublayer(badgeLayer) }
+        badgeLayer.zPosition = 10
+        CATransaction.commit()
     }
 
     /// 좌우 뒤집기·빠르기 방식 설정이 바뀌었을 때

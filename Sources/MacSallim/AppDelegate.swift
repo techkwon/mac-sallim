@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var wifiSwitchItem: NSMenuItem!
     private var wifiNameItem: NSMenuItem!
     private var lowPowerItem: NSMenuItem!
+    private let windows = AuxWindows()
     static let avatarSeedPosition = 220.0
     static let networkSeedPosition = 150.0
     /// 배터리 표시기의 첫 자리: 앱 아이콘 바로 왼쪽(구분선보다는 오른쪽이라 숨김 대상이 아니다)
@@ -94,7 +95,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         batteryIndicator.setEnabled(Settings.showBattery, seedPosition: Self.batterySeedPosition)
         networkIndicator.onClick = { [weak self] view in self?.batteryIndicator.togglePanel(anchor: view) }
         networkIndicator.setEnabled(Settings.showNetwork, seedPosition: Self.networkSeedPosition)
-        avatar.onClick = { [weak self] view in self?.batteryIndicator.togglePanel(anchor: view) }
+        avatar.onClick = { [weak self] view, right in
+            guard let self else { return }
+            if right {
+                self.batteryIndicator.closePanel()
+                self.refresh()
+                self.menu.popUp(positioning: nil, at: NSPoint(x: 0, y: view.bounds.height + 6), in: view)
+            } else {
+                self.batteryIndicator.togglePanel(anchor: view)
+            }
+        }
+        batteryIndicator.model.onToggleAwake = { [weak self] in self?.toggleAwake() }
+        batteryIndicator.model.hiddenSections = Set(Settings.panelHidden)
+        windows.prefs.setBattery = { [weak self] in self?.setBattery($0) }
+        windows.prefs.setNetwork = { [weak self] in self?.setNetwork($0) }
+        windows.prefs.setAvatar = { [weak self] in self?.setAvatar($0) }
+        windows.prefs.setHide = { [weak self] in self?.setHide($0) }
+        windows.prefs.setAvatarAsMain = { [weak self] on in
+            Settings.avatarAsMain = on
+            self?.refresh()
+        }
+        windows.prefs.setSection = { [weak self] section, on in
+            var hidden = Set(Settings.panelHidden)
+            if on { hidden.remove(section.rawValue) } else { hidden.insert(section.rawValue) }
+            Settings.panelHidden = hidden.sorted()
+            self?.batteryIndicator.model.hiddenSections = hidden
+            self?.refresh()
+        }
+        windows.prefs.openMaker = { [weak self] in self?.openAvatarMaker() }
+        windows.prefs.openMenu = { [weak self] in
+            guard let self else { return }
+            self.refresh()
+            self.menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+        }
+        windows.maker.onSaved = { [weak self] name in self?.setAvatar(name) }
+        windows.maker.onDeleted = { [weak self] name in
+            if Settings.avatarName == name { self?.setAvatar(AvatarRunner.builtInName) } else { self?.refresh() }
+        }
         avatar.show(Settings.avatarName, seedPosition: Self.avatarSeedPosition)
         wifiSwitcher.onChange = { [weak self] in
             guard let self else { return }
@@ -256,7 +293,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                   avatarItem!, .separator(),
                   hideItem!, hideHelpLine, .separator(),
                   clickItem!, hotKeyItem!, hotKeyClearItem!, loginItem!, .separator(),
-                  item("맥살림 종료", #selector(quit))] {
+                  item("설정…", #selector(showSettingsMenu)), item("맥살림 종료", #selector(quit))] {
             menu.addItem(i)
         }
     }
@@ -425,6 +462,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // 기능 4
         hideItem.state = hider.isEnabled ? .on : .off
         batteryItem.state = batteryIndicator.isEnabled ? .on : .off
+        syncMainIcon()
+        batteryIndicator.model.awake = awake.isHeld
+        let p = windows.prefs
+        p.battery = batteryIndicator.isEnabled
+        p.network = networkIndicator.isEnabled
+        p.avatarName = Settings.avatarName
+        p.avatarAsMain = Settings.avatarAsMain
+        p.hide = hider.isEnabled
+        p.hiddenSections = Set(Settings.panelHidden)
+        if windows.settingsVisible || p.avatars.isEmpty { p.avatars = AvatarRunner.available() }
         networkItem.state = networkIndicator.isEnabled ? .on : .off
         lowPowerItem.state = ProcessInfo.processInfo.isLowPowerModeEnabled ? .on : .off
         let wifiName = Settings.preferredWiFi
@@ -454,6 +501,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         dict["isCharging"] = power.isCharging
         dict["keepEighty"] = Settings.keepEighty
+        dict["mainIconVisible"] = statusItem.isVisible
         dict["avatar"] = avatar.currentName
         dict["cpuPercent"] = Int(avatar.cpuPercent.rounded())
         dict["wifiSwitch"] = wifiSwitcher.state.rawValue
@@ -761,6 +809,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         slow.state = Settings.avatarSlowUnderLoad ? .on : .off
         avatarMenu.addItem(slow)
         avatarMenu.addItem(.separator())
+        avatarMenu.addItem(item("캐릭터 만들기…", #selector(openAvatarMaker)))
         avatarMenu.addItem(item("내 캐릭터 폴더 열기…", #selector(openAvatarFolder)))
     }
 
@@ -786,15 +835,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         refresh()
     }
 
-    /// 패널의 설정 버튼: 패널을 닫고 맥살림 메뉴를 그 자리에 띄운다
-    private func showSettingsMenu() {
-        let at = NSEvent.mouseLocation
+    /// 패널의 설정 버튼, 메뉴의 "설정…"
+    @objc private func showSettingsMenu() {
         batteryIndicator.closePanel()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
-            guard let self else { return }
-            self.refresh()
-            self.menu.popUp(positioning: nil, at: at, in: nil)
-        }
+        refresh()
+        windows.showSettings()
+    }
+
+    @objc private func openAvatarMaker() {
+        windows.showMaker(editing: Settings.avatarName)
+    }
+
+    /// 캐릭터가 대표 아이콘이면 달 아이콘을 숨긴다. 캐릭터에는 켜짐 표식을 붙인다.
+    private func syncMainIcon() {
+        let hideMain = avatar.isEnabled && Settings.avatarAsMain
+        if statusItem.isVisible == hideMain { statusItem.isVisible = !hideMain }
+        avatar.setBadge(lid.isActive ? "laptopcomputer" : (awake.isHeld ? "sun.max.fill" : ""))
     }
 
     @objc private func openAvatarFolder() {
@@ -992,6 +1048,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case let c where c.hasPrefix("avatar="): setAvatar(String(c.dropFirst("avatar=".count)))
         case "lowpower-on": setLowPower(true)
         case "lowpower-off": setLowPower(false)
+        case "settings": showSettingsMenu()
+        case "avatar-maker": openAvatarMaker()
+        case "avatar-main-on": Settings.avatarAsMain = true; refresh()
+        case "avatar-main-off": Settings.avatarAsMain = false; refresh()
         case "network-on": setNetwork(true)
         case "network-off": setNetwork(false)
         case "battery-on": setBattery(true)

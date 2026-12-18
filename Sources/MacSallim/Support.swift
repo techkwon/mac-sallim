@@ -196,6 +196,8 @@ enum Settings {
             "showNetwork": true,
             "avatarName": "",
             "avatarFlipped": false,
+            "avatarAsMain": true,
+            "panelHidden": [String](),
             "avatarSlowUnderLoad": false,
             "preferredWiFi": "",
             "autoSwitchWiFi": false,
@@ -251,6 +253,16 @@ enum Settings {
     static var avatarName: String {
         get { d.string(forKey: "avatarName") ?? "" }
         set { d.set(newValue, forKey: "avatarName") }
+    }
+    /// 캐릭터가 켜져 있으면 달 모양 대표 아이콘을 숨긴다
+    static var avatarAsMain: Bool {
+        get { d.bool(forKey: "avatarAsMain") }
+        set { d.set(newValue, forKey: "avatarAsMain") }
+    }
+    /// 패널에서 끈 구역(PanelSection 의 rawValue)
+    static var panelHidden: [String] {
+        get { d.stringArray(forKey: "panelHidden") ?? [] }
+        set { d.set(newValue, forKey: "panelHidden") }
     }
     static var avatarFlipped: Bool {
         get { d.bool(forKey: "avatarFlipped") }

@@ -10,6 +10,10 @@ final class BatteryModel: ObservableObject {
     @Published var limits: [Int] = []
     var onSelectLimit: ((Int) -> Void)?
     var onSettings: (() -> Void)?
+    var onToggleAwake: (() -> Void)?
+    @Published var awake = false
+    @Published var hiddenSections: Set<String> = []
+    func shows(_ s: PanelSection) -> Bool { !hiddenSections.contains(s.rawValue) }
     @Published var system = SystemReading()
     /// 패널을 열 때마다 올라간다(여는 애니메이션을 다시 시작하는 신호)
     @Published var openTick = 0
@@ -572,6 +576,7 @@ struct BatteryPanel: View {
             }
 
             // 전력 흐름
+            if model.shows(.flow) {
             HStack(spacing: 0) {
                 FlowNode(symbol: "powerplug.fill", title: "충전기",
                          value: r.onAC ? BatteryModel.watts(r.inputWatts ?? 0) : "—",
@@ -587,8 +592,10 @@ struct BatteryPanel: View {
                          detail: r.batteryWatts > 0.5 ? "충전되는 중" : (r.batteryWatts < -0.5 ? "쓰는 중" : "쉬는 중"),
                          tint: colors[1], glow: r.isCharging ? pulse : 0)
             }
+            }
 
             // 전기를 많이 쓰는 앱
+            if model.shows(.apps) {
             VStack(alignment: .leading, spacing: 5) {
                 Text("전기를 많이 쓰는 앱").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
                 if model.users.isEmpty {
@@ -637,12 +644,13 @@ struct BatteryPanel: View {
                 }
             }
 
-            systemSection()
+            }
+            if model.shows(.system) { systemSection() }
 
-            wifiSection(time: time)
+            if model.shows(.wifi) { wifiSection(time: time) }
 
             // 충전 한도
-            if !model.limits.isEmpty {
+            if !model.limits.isEmpty, model.shows(.limit) {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(model.limitDisabled ? "충전 한도 (지금은 임시 해제: 가득 충전)" : "충전 한도")
                         .font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
@@ -677,6 +685,19 @@ struct BatteryPanel: View {
                 if let h = r.healthPercent { Text("배터리 건강 \(h)%") }
                 if let c = r.cycleCount { Text("· 충전 \(c)회") }
                 Spacer()
+                Button {
+                    model.onToggleAwake?()
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: model.awake ? "sun.max.fill" : "moon.zzz").font(.system(size: 10))
+                        Text(model.awake ? "화면 켜 두는 중" : "화면 켜 두기").font(.system(size: 11, weight: .semibold))
+                    }
+                    .padding(.horizontal, 9).padding(.vertical, 4)
+                    .background(Capsule().fill(model.awake ? Color(nsColor: Pastel.yellow) : Color.primary.opacity(0.09)))
+                    .foregroundStyle(model.awake ? Color(nsColor: Pastel.ink) : Color.primary)
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
                 Button {
                     model.onSettings?()
                 } label: {
