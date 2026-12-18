@@ -54,6 +54,8 @@ enum Simulation {
     /// 배터리 표시기 화면 시험용
     static var charging: Bool?
     static var lowPower: Bool?
+    /// Wi-Fi 신호 칸(0 = 끊김) 화면 시험용
+    static var wifiBars: Int?
     /// true 면 `pmset sleepnow` 를 실제로 부르지 않고 횟수만 센다
     static var drySleep = false
     static var sleepRequests = 0
@@ -64,7 +66,7 @@ enum Simulation {
 
     static func clear() {
         lidClosed = nil; onAC = nil; batteryPercent = nil; thermalSerious = nil
-        charging = nil; lowPower = nil
+        charging = nil; lowPower = nil; wifiBars = nil
         drySleep = false; sleepRequests = 0
     }
 
@@ -92,6 +94,8 @@ enum Simulation {
             case ("lowpower", "on"): lowPower = true
             case ("lowpower", "off"): lowPower = false
             case ("lowpower", "real"): lowPower = nil
+            case ("wifi", "real"): wifiBars = nil
+            case ("wifi", let v): wifiBars = Int(v)
             case ("sleep", "dry"): drySleep = true
             case ("sleep", "real"): drySleep = false
             default: break
@@ -189,6 +193,10 @@ enum Settings {
             "keepEighty": false,
             "hideMenuBarIcons": false,
             "showBattery": true,
+            "showNetwork": true,
+            "avatarName": "",
+            "preferredWiFi": "",
+            "autoSwitchWiFi": false,
         ])
     }
 
@@ -236,6 +244,23 @@ enum Settings {
     static var hideMenuBarIcons: Bool {
         get { d.bool(forKey: "hideMenuBarIcons") }
         set { d.set(newValue, forKey: "hideMenuBarIcons") }
+    }
+    /// 빈 문자열이면 달리는 캐릭터를 끈다
+    static var avatarName: String {
+        get { d.string(forKey: "avatarName") ?? "" }
+        set { d.set(newValue, forKey: "avatarName") }
+    }
+    static var preferredWiFi: String {
+        get { d.string(forKey: "preferredWiFi") ?? "" }
+        set { d.set(newValue, forKey: "preferredWiFi") }
+    }
+    static var autoSwitchWiFi: Bool {
+        get { d.bool(forKey: "autoSwitchWiFi") }
+        set { d.set(newValue, forKey: "autoSwitchWiFi") }
+    }
+    static var showNetwork: Bool {
+        get { d.bool(forKey: "showNetwork") }
+        set { d.set(newValue, forKey: "showNetwork") }
     }
     static var showBattery: Bool {
         get { d.bool(forKey: "showBattery") }

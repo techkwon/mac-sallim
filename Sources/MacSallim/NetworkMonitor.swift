@@ -85,6 +85,10 @@ final class NetworkMonitor {
             lastTime = now
             lastInterface = name
         }
+        if let bars = Simulation.wifiBars {
+            r.connected = bars > 0
+            r.rssi = [0, -82, -72, -62, -50][max(0, min(4, bars))]
+        }
         return r
     }
 

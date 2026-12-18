@@ -3,7 +3,7 @@ import AppKit
 let commandNotification = Notification.Name("com.techkwon.macsallim.command")
 let knownCommands = ["awake-on", "awake-off", "awake-toggle", "lid-on", "lid-off", "all-off",
                      "charge-80", "charge-85", "charge-90", "charge-95", "charge-100", "keep80-on", "keep80-off",
-                     "hide-on", "hide-off", "hide-sim-in", "hide-sim-out", "hide-sim-real", "login-on", "login-off", "battery-on", "battery-off", "battery-panel"]
+                     "hide-on", "hide-off", "hide-sim-in", "hide-sim-out", "hide-sim-real", "login-on", "login-off", "battery-on", "battery-off", "battery-panel", "network-on", "network-off", "wifiswitch-on", "wifiswitch-off"]
 
 // 명령줄 조작: 실행 중인 맥살림에 명령을 보낸다(스크립트·단축어용).
 //   MacSallim --cmd awake-on|awake-off|awake-toggle|lid-on|lid-off|all-off
@@ -27,6 +27,13 @@ if let i = arguments.firstIndex(of: "--drag") {
     guard xs.count == 2 else { print("usage: MacSallim --drag <x1>,<x2>"); exit(2) }
     DistributedNotificationCenter.default().postNotificationName(
         commandNotification, object: "drag=\(xs[0]),\(xs[1])", userInfo: nil, deliverImmediately: true)
+    RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+    exit(0)
+}
+// 달리는 캐릭터 고르기: MacSallim --avatar <이름>  (빈 문자열이면 끈다)
+if let i = arguments.firstIndex(of: "--avatar") {
+    DistributedNotificationCenter.default().postNotificationName(
+        commandNotification, object: "avatar=" + (i + 1 < arguments.count ? arguments[i + 1] : ""), userInfo: nil, deliverImmediately: true)
     RunLoop.current.run(until: Date().addingTimeInterval(0.3))
     exit(0)
 }

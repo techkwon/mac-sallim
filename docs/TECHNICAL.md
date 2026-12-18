@@ -215,6 +215,14 @@ defaults write com.techkwon.macsallim CollapsedLength -float 700
 - 색 시험: `--sim charging=on`, `--sim lowpower=on`, `--sim ac=off,battery=15`, 패널 열기 `--cmd battery-panel`.
 - 확인한 것: 상태별 아이콘 색 네 가지(모의 입력), 패널 표시, 껐다 켜도 자리 유지, Wi-Fi 값 표시. 확인하지 못한 것: 실제 충전 중의 100%까지 예상 시간 표시, 실제 저전력 모드, 패널에서 한도 버튼 누르기.
 
+## 기능 6·7 — Wi-Fi 표시기, 우선 Wi-Fi 전환, 달리는 캐릭터
+
+- Wi-Fi 표시기는 SF Symbol `wifi`(variableValue 로 칸 수)를 상태 색으로 칠하고 숫자를 붙인다. 2초마다 읽고, 표기가 바뀔 때만 다시 그린다.
+- 우선 Wi-Fi 전환(`WiFiSwitcher`): 위치 권한 없이는 `ssid()`·검색 결과의 이름이 모두 nil 이다(이 맥에서 확인: 검색 11개 중 이름 0개). 그래서 켤 때만 `CLLocationManager` 로 권한을 요청한다. `scanForNetworks(withName:)` 로 보이는지 확인하고 `networksetup -setairportnetwork` 로 옮긴다. 실패하면 2분 쉰다.
+- 달리는 캐릭터(`AvatarRunner`): 타이머로 상태 아이콘 그림을 매번 바꾸면 CPU 를 13~15% 썼다. 버튼 레이어에 `CAKeyframeAnimation(contents)`를 걸고 `speed` 로 빠르기를 바꾸는 방식으로 바꿔 0.6% 가 됐다. CPU 사용률은 `host_statistics(HOST_CPU_LOAD_INFO)` 의 2초 차이다.
+- 시험: `--sim wifi=0..4`, `--avatar <이름>`, `--cmd wifiswitch-on/off`.
+- 확인한 것: Wi-Fi 색 네 가지(모의 입력), 캐릭터가 넘어가는 것(연속 캡처), CPU 사용량. 확인하지 못한 것: 위치 권한을 허용한 뒤 실제로 우선 Wi-Fi 로 옮겨지는지, `networksetup` 이 저장된 비밀번호로 붙는지.
+
 ## 필요한 권한 한눈에
 
 | 기능 | 권한 |

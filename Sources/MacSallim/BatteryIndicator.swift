@@ -84,12 +84,26 @@ final class BatteryModel: ObservableObject {
     }
 }
 
+/// 파스텔 색
+enum Pastel {
+    static let green = NSColor(srgbRed: 0.63, green: 0.90, blue: 0.70, alpha: 1)
+    static let teal = NSColor(srgbRed: 0.60, green: 0.86, blue: 0.84, alpha: 1)
+    static let yellow = NSColor(srgbRed: 1.00, green: 0.89, blue: 0.58, alpha: 1)
+    static let peach = NSColor(srgbRed: 1.00, green: 0.79, blue: 0.63, alpha: 1)
+    static let pink = NSColor(srgbRed: 1.00, green: 0.68, blue: 0.72, alpha: 1)
+    static let coral = NSColor(srgbRed: 0.98, green: 0.60, blue: 0.60, alpha: 1)
+    static let blue = NSColor(srgbRed: 0.66, green: 0.82, blue: 1.00, alpha: 1)
+    static let lavender = NSColor(srgbRed: 0.79, green: 0.74, blue: 1.00, alpha: 1)
+    /// 파스텔 바탕 위 글자색
+    static let ink = NSColor(srgbRed: 0.16, green: 0.17, blue: 0.24, alpha: 0.92)
+}
+
 enum BatteryPalette {
-    /// 충전 중 녹색, 저전력 모드 노란색, 20% 이하 빨간색, 그 밖에는 nil(글자색)
+    /// 충전 중 녹색, 저전력 모드 노란색, 20% 이하 분홍빛 빨강, 그 밖에는 nil(글자색)
     static func accent(_ r: BatteryReading) -> NSColor? {
-        if r.isCharging { return .systemGreen }
-        if r.lowPowerMode { return .systemYellow }
-        if r.percent <= 20, !r.onAC { return .systemRed }
+        if r.isCharging { return Pastel.green }
+        if r.lowPowerMode { return Pastel.yellow }
+        if r.percent <= 20, !r.onAC { return Pastel.coral }
         return nil
     }
 }
@@ -162,36 +176,42 @@ final class BatteryIndicator: NSObject, NSPopoverDelegate {
     }
 
     func refresh() {
-        guard let button = item?.button else { return }
+        guard item != nil || popover.isShown else { return }
         let r = BatteryMonitor.read()
         model.reading = r
         if let p = limitProvider?() {
             model.limit = p.limit
             model.limitDisabled = p.disabled
         }
+        guard let button = item?.button else { return }
         button.image = Self.glyph(r)
         button.title = ""
         button.toolTip = model.stateText
     }
 
-    /// 배터리 그림: 몸통 안에 잔량 숫자를 넣는다. 채움은 상태 색(충전 녹색, 저전력 노란색, 부족 빨간색).
+    /// 둥근 글꼴
+    static func roundedFont(_ size: CGFloat, _ weight: NSFont.Weight = .bold) -> NSFont {
+        let base = NSFont.systemFont(ofSize: size, weight: weight)
+        if let d = base.fontDescriptor.withDesign(.rounded), let f = NSFont(descriptor: d, size: size) { return f }
+        return base
+    }
+
+    /// 배터리 그림: macOS 기본 배터리와 같은 크기(몸통 22.5×11.5pt). 몸통 안에 잔량 숫자를 넣는다.
+    /// 채움은 상태 색(충전 녹색, 저전력 노란색, 부족 분홍빛 빨강).
     static func glyph(_ r: BatteryReading) -> NSImage {
-        let size = NSSize(width: 34, height: 16)
+        let size = NSSize(width: 26, height: 13)
         let image = NSImage(size: size, flipped: false) { _ in
             let dark = NSAppearance.current.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
             let ink = NSColor.labelColor
             let accent = BatteryPalette.accent(r)
-            let body = NSRect(x: 0.5, y: 1, width: 30, height: 14)
-            let bodyPath = NSBezierPath(roundedRect: body, xRadius: 4.2, yRadius: 4.2)
+            let body = NSRect(x: 0.25, y: 0.75, width: 22.5, height: 11.5)
+            let bodyPath = NSBezierPath(roundedRect: body, xRadius: 3.6, yRadius: 3.6)
 
-            // 빈 부분
             ink.withAlphaComponent(0.28).setFill()
             bodyPath.fill()
-            // 꼭지
             ink.withAlphaComponent(0.45).setFill()
-            NSBezierPath(roundedRect: NSRect(x: 31.3, y: 5.5, width: 2, height: 5), xRadius: 1, yRadius: 1).fill()
+            NSBezierPath(roundedRect: NSRect(x: 23.6, y: 4.5, width: 1.6, height: 4), xRadius: 0.8, yRadius: 0.8).fill()
 
-            // 찬 부분
             let fraction = max(0.08, min(1, CGFloat(r.percent) / 100))
             let fillRect = NSRect(x: body.minX, y: body.minY, width: body.width * fraction, height: body.height)
             NSGraphicsContext.saveGraphicsState()
@@ -200,29 +220,24 @@ final class BatteryIndicator: NSObject, NSPopoverDelegate {
             fillRect.fill()
             NSGraphicsContext.restoreGraphicsState()
 
-            // 숫자(충전 중이면 번개를 붙인다). 찬 부분 위와 빈 부분 위의 글자색을 따로 칠한다.
             let text = "\(r.percent)" as NSString
-            let font = NSFont.systemFont(ofSize: r.percent >= 100 ? 9 : 10.5, weight: .bold)
+            let font = roundedFont(r.percent >= 100 ? 7.6 : 9, .heavy)
             let textSize = text.size(withAttributes: [.font: font])
-            let boltWidth: CGFloat = r.isCharging ? 6 : 0
+            let boltWidth: CGFloat = r.isCharging ? 4.6 : 0
             let startX = body.midX - (textSize.width + boltWidth) / 2
-            let origin = NSPoint(x: startX, y: body.midY - textSize.height / 2 + 0.3)
-            let onFill: NSColor = {
-                if accent == .systemRed { return .white }
-                if accent != nil { return NSColor.black.withAlphaComponent(0.85) }
-                return dark ? NSColor.black.withAlphaComponent(0.85) : .white
-            }()
+            let origin = NSPoint(x: startX, y: body.midY - textSize.height / 2 + 0.2)
+            let onFill: NSColor = accent != nil ? Pastel.ink : (dark ? NSColor.black.withAlphaComponent(0.85) : .white)
             func drawContent(_ color: NSColor) {
                 text.draw(at: origin, withAttributes: [.font: font, .foregroundColor: color])
                 guard r.isCharging else { return }
-                let x = startX + textSize.width + 0.6, c = body.midY
+                let x = startX + textSize.width + 0.3, c = body.midY
                 let bolt = NSBezierPath()
-                bolt.move(to: NSPoint(x: x + 3.4, y: c + 4.6))
-                bolt.line(to: NSPoint(x: x, y: c - 0.7))
-                bolt.line(to: NSPoint(x: x + 2.3, y: c - 0.7))
-                bolt.line(to: NSPoint(x: x + 1.6, y: c - 4.6))
-                bolt.line(to: NSPoint(x: x + 5, y: c + 0.7))
-                bolt.line(to: NSPoint(x: x + 2.7, y: c + 0.7))
+                bolt.move(to: NSPoint(x: x + 2.8, y: c + 3.8))
+                bolt.line(to: NSPoint(x: x, y: c - 0.6))
+                bolt.line(to: NSPoint(x: x + 1.9, y: c - 0.6))
+                bolt.line(to: NSPoint(x: x + 1.3, y: c - 3.8))
+                bolt.line(to: NSPoint(x: x + 4.1, y: c + 0.6))
+                bolt.line(to: NSPoint(x: x + 2.2, y: c + 0.6))
                 bolt.close()
                 color.setFill()
                 bolt.fill()
@@ -247,17 +262,18 @@ final class BatteryIndicator: NSObject, NSPopoverDelegate {
 
     @objc private func clicked() { togglePanel() }
 
-    func togglePanel() {
-        guard let button = item?.button else { return }
+    /// anchor 가 없으면 배터리 표시기 아래에 연다
+    func togglePanel(anchor: NSView? = nil) {
+        guard let button = anchor ?? item?.button else { return }
         if popover.isShown {
             popover.performClose(nil)
             return
         }
-        refresh()
         model.openTick += 1
         model.visible = true
         NSApp.activate(ignoringOtherApps: true)
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        refresh()
         popover.contentViewController?.view.window?.makeKey()
         model.downHistory = []
         model.upHistory = []
@@ -439,7 +455,7 @@ private struct FlowLink: View {
                              with: .color(tint.opacity(0.35 * fade / Double(k))))
                 }
                 ctx.fill(Path(ellipseIn: CGRect(x: x - 5, y: y - 5, width: 10, height: 10)), with: .color(tint.opacity(0.22 * fade)))
-                ctx.fill(Path(ellipseIn: CGRect(x: x - 2.6, y: y - 2.6, width: 5.2, height: 5.2)), with: .color(tint.opacity(0.4 + 0.6 * fade)))
+                ctx.fill(Path(ellipseIn: CGRect(x: x - 2.8, y: y - 2.8, width: 5.6, height: 5.6)), with: .color(tint.opacity(0.5 + 0.5 * fade)))
             }
         }
         .frame(width: 30, height: 24)
@@ -506,10 +522,10 @@ struct BatteryPanel: View {
     /// 상태 색 두 가지(그라데이션용)
     private var colors: [Color] {
         let r = model.reading
-        if r.isCharging { return [Color(red: 0.35, green: 0.92, blue: 0.55), Color(red: 0.08, green: 0.72, blue: 0.62)] }
-        if r.lowPowerMode { return [Color(red: 1.0, green: 0.86, blue: 0.3), Color(red: 1.0, green: 0.62, blue: 0.12)] }
-        if r.percent <= 20, !r.onAC { return [Color(red: 1.0, green: 0.45, blue: 0.4), Color(red: 0.9, green: 0.15, blue: 0.3)] }
-        return [Color(red: 0.4, green: 0.72, blue: 1.0), Color(red: 0.45, green: 0.42, blue: 0.98)]
+        if r.isCharging { return [Color(nsColor: Pastel.green), Color(nsColor: Pastel.teal)] }
+        if r.lowPowerMode { return [Color(nsColor: Pastel.yellow), Color(nsColor: Pastel.peach)] }
+        if r.percent <= 20, !r.onAC { return [Color(nsColor: Pastel.pink), Color(nsColor: Pastel.coral)] }
+        return [Color(nsColor: Pastel.blue), Color(nsColor: Pastel.lavender)]
     }
 
     var body: some View {
@@ -540,8 +556,8 @@ struct BatteryPanel: View {
                         .fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 5) {
                         if r.isCharging { chip("bolt.fill", "충전 중", colors[1]) }
-                        if r.lowPowerMode { chip("leaf.fill", "저전력", .yellow) }
-                        if let w = r.adapterWatts { chip("powerplug.fill", "\(w)W", .secondary) }
+                        if r.lowPowerMode { chip("leaf.fill", "저전력", Color(nsColor: Pastel.yellow)) }
+                        if let w = r.adapterWatts { chip("powerplug.fill", "\(w)W", Color.secondary.opacity(0.5)) }
                     }
                 }
             }
@@ -551,12 +567,12 @@ struct BatteryPanel: View {
                 FlowNode(symbol: "powerplug.fill", title: "충전기",
                          value: r.onAC ? BatteryModel.watts(r.inputWatts ?? 0) : "—",
                          detail: r.onAC ? (r.adapterWatts.map { "최대 \($0)W" } ?? "연결됨") : "연결 안 됨",
-                         dimmed: !r.onAC, tint: r.onAC ? .green : .primary)
-                FlowLink(time: time, direction: (r.inputWatts ?? 0) > 0.5 ? 1 : 0, watts: r.inputWatts ?? 0, tint: .green)
+                         dimmed: !r.onAC, tint: r.onAC ? Color(nsColor: Pastel.green) : .primary)
+                FlowLink(time: time, direction: (r.inputWatts ?? 0) > 0.5 ? 1 : 0, watts: r.inputWatts ?? 0, tint: Color(nsColor: Pastel.green))
                 FlowNode(symbol: "laptopcomputer", title: "맥",
                          value: BatteryModel.watts(r.systemWatts ?? 0), detail: "지금 쓰는 전력", tint: colors[0])
                 FlowLink(time: time, direction: r.batteryWatts > 0.5 ? 1 : (r.batteryWatts < -0.5 ? -1 : 0),
-                         watts: r.batteryWatts, tint: r.batteryWatts > 0 ? .green : .orange)
+                         watts: r.batteryWatts, tint: Color(nsColor: r.batteryWatts > 0 ? Pastel.green : Pastel.peach))
                 FlowNode(symbol: r.isCharging ? "battery.100.bolt" : "battery.75", title: "배터리",
                          value: BatteryModel.watts(r.batteryWatts),
                          detail: r.batteryWatts > 0.5 ? "충전되는 중" : (r.batteryWatts < -0.5 ? "쓰는 중" : "쉬는 중"),
@@ -587,7 +603,7 @@ struct BatteryPanel: View {
                                 ZStack(alignment: .leading) {
                                     Capsule().fill(Color.primary.opacity(0.06))
                                     Capsule()
-                                        .fill(LinearGradient(colors: [.orange, .pink], startPoint: .leading, endPoint: .trailing))
+                                        .fill(LinearGradient(colors: [Color(nsColor: Pastel.peach), Color(nsColor: Pastel.pink)], startPoint: .leading, endPoint: .trailing))
                                         .frame(width: width)
                                         .overlay(alignment: .leading) {
                                             // 막대 위를 지나가는 빛
@@ -635,7 +651,7 @@ struct BatteryPanel: View {
                                                   ? AnyShapeStyle(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing))
                                                   : AnyShapeStyle(Color.primary.opacity(0.07)))
                                     )
-                                    .foregroundStyle(selected ? Color.white : Color.primary)
+                                    .foregroundStyle(selected ? Color(nsColor: Pastel.ink) : Color.primary)
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
@@ -662,7 +678,7 @@ struct BatteryPanel: View {
     @ViewBuilder
     private func wifiSection(time: Double) -> some View {
         let w = model.wifi
-        let tint = Color(red: 0.25, green: 0.62, blue: 1.0)
+        let tint = Color(nsColor: Pastel.blue)
         VStack(alignment: .leading, spacing: 7) {
             Text("Wi-Fi").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
             HStack(spacing: 10) {
@@ -695,7 +711,7 @@ struct BatteryPanel: View {
             if w.connected {
                 HStack(spacing: 10) {
                     speedTile("arrow.down", "받는 속도", w.downBps, model.downHistory, tint, time)
-                    speedTile("arrow.up", "보내는 속도", w.upBps, model.upHistory, .purple, time)
+                    speedTile("arrow.up", "보내는 속도", w.upBps, model.upHistory, Color(nsColor: Pastel.lavender), time)
                 }
             }
         }
@@ -748,7 +764,7 @@ struct BatteryPanel: View {
             Text(text).font(.system(size: 10.5, weight: .semibold))
         }
         .padding(.horizontal, 7).padding(.vertical, 3)
-        .background(Capsule().fill(color.opacity(0.18)))
-        .foregroundStyle(color)
+        .background(Capsule().fill(color.opacity(0.55)))
+        .foregroundStyle(.primary)
     }
 }

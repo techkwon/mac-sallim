@@ -9,6 +9,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let hider = MenuBarHider()
     private let batteryIndicator = BatteryIndicator()
     private var batteryItem: NSMenuItem!
+    private let networkIndicator = NetworkIndicator()
+    private var networkItem: NSMenuItem!
+    private let avatar = AvatarRunner()
+    private let avatarMenu = NSMenu()
+    private var avatarItem: NSMenuItem!
+    private let wifiSwitcher = WiFiSwitcher()
+    private var wifiSwitchItem: NSMenuItem!
+    private var wifiNameItem: NSMenuItem!
+    static let avatarSeedPosition = 220.0
+    static let networkSeedPosition = 150.0
     /// 배터리 표시기의 첫 자리: 앱 아이콘 바로 왼쪽(구분선보다는 오른쪽이라 숨김 대상이 아니다)
     static let batterySeedPosition = 70.0
 
@@ -80,6 +90,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         batteryIndicator.model.limits = chargeLimits.sorted()
         batteryIndicator.model.onSelectLimit = { [weak self] value in self?.setChargeLimit(value) }
         batteryIndicator.setEnabled(Settings.showBattery, seedPosition: Self.batterySeedPosition)
+        networkIndicator.onClick = { [weak self] view in self?.batteryIndicator.togglePanel(anchor: view) }
+        networkIndicator.setEnabled(Settings.showNetwork, seedPosition: Self.networkSeedPosition)
+        avatar.onClick = { [weak self] view in self?.batteryIndicator.togglePanel(anchor: view) }
+        avatar.show(Settings.avatarName, seedPosition: Self.avatarSeedPosition)
+        wifiSwitcher.onChange = { [weak self] in
+            guard let self else { return }
+            if !self.wifiSwitcher.lastMessage.isEmpty { self.note = self.wifiSwitcher.lastMessage }
+            self.refresh()
+        }
+        wifiSwitcher.preferred = Settings.preferredWiFi
+        if Settings.autoSwitchWiFi, !Settings.preferredWiFi.isEmpty { wifiSwitcher.start() }
 
         // 기능 4: 구분선은 앱 아이콘보다 왼쪽에 놓여야 앱 아이콘이 숨김 대상이 되지 않는다.
         MenuBarHider.seedPosition(Self.dividerSeedPosition, for: MenuBarHider.autosaveName)
@@ -187,6 +208,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         keepEightyItem = item("전원 연결 중 80% 유지", #selector(toggleKeepEighty))
         hideItem = item("메뉴 막대 아이콘 숨기기", #selector(toggleHide))
         batteryItem = item("배터리 표시기 (누르면 전력 패널)", #selector(toggleBattery))
+        networkItem = item("Wi-Fi 속도 표시기", #selector(toggleNetwork))
+        avatarItem = NSMenuItem(title: "달리는 캐릭터", action: nil, keyEquivalent: "")
+        avatarItem.submenu = avatarMenu
+        wifiSwitchItem = item("", #selector(toggleWiFiSwitch))
+        wifiNameItem = item("우선 Wi-Fi 이름 정하기…", #selector(askPreferredWiFi))
 
         awakeItem = item("화면 켜 두기", #selector(toggleAwake))
         lidItem = item("덮개 닫아도 깨어 있기", #selector(toggleLid))
@@ -223,6 +249,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                   awakeItem!, lidItem!, heatLine, .separator(),
                   durationItem, lidSettings, .separator(),
                   batteryLine, chargeItem!, keepEightyItem!, batteryItem!, .separator(),
+                  networkItem!, wifiSwitchItem!, wifiNameItem!, .separator(),
+                  avatarItem!, .separator(),
                   hideItem!, hideHelpLine, .separator(),
                   clickItem!, hotKeyItem!, hotKeyClearItem!, loginItem!, .separator(),
                   item("맥살림 종료", #selector(quit))] {
@@ -394,6 +422,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // 기능 4
         hideItem.state = hider.isEnabled ? .on : .off
         batteryItem.state = batteryIndicator.isEnabled ? .on : .off
+        networkItem.state = networkIndicator.isEnabled ? .on : .off
+        let wifiName = Settings.preferredWiFi
+        wifiSwitchItem.title = wifiName.isEmpty ? "우선 Wi-Fi 가 보이면 자동 전환"
+            : "\(wifiName) 보이면 자동 전환" + (wifiSwitcher.isRunning ? " (\(wifiSwitcher.state.rawValue))" : "")
+        wifiSwitchItem.state = wifiSwitcher.isRunning ? .on : .off
+        rebuildAvatarMenu()
         batteryIndicator.refresh()
         hideHelpLine.isHidden = !hider.isEnabled
 
@@ -416,6 +450,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         dict["isCharging"] = power.isCharging
         dict["keepEighty"] = Settings.keepEighty
+        dict["avatar"] = avatar.currentName
+        dict["cpuPercent"] = Int(avatar.cpuPercent.rounded())
+        dict["wifiSwitch"] = wifiSwitcher.state.rawValue
+        dict["wifiSwitchMessage"] = wifiSwitcher.lastMessage
+        dict["networkIndicator"] = networkIndicator.isEnabled
+        dict["networkIndicatorFrame"] = networkIndicator.frameDescription
         dict["batteryIndicator"] = batteryIndicator.isEnabled
         dict["batteryIndicatorFrame"] = batteryIndicator.frameDescription
         dict["batteryPanelOpen"] = batteryIndicator.isPanelOpen
@@ -664,6 +704,84 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: - 기능 4: 메뉴 막대 아이콘 숨기기
 
+    // MARK: - 달리는 캐릭터
+
+    private func rebuildAvatarMenu() {
+        avatarMenu.removeAllItems()
+        let current = Settings.avatarName
+        func add(_ title: String, _ name: String) {
+            let i = NSMenuItem(title: title, action: #selector(selectAvatar(_:)), keyEquivalent: "")
+            i.target = self
+            i.representedObject = name
+            i.state = current == name ? .on : .off
+            avatarMenu.addItem(i)
+        }
+        add("끄기", "")
+        avatarMenu.addItem(.separator())
+        add(AvatarRunner.builtInName, AvatarRunner.builtInName)
+        for name in AvatarRunner.available() { add(name, name) }
+        avatarMenu.addItem(.separator())
+        avatarMenu.addItem(item("내 캐릭터 폴더 열기…", #selector(openAvatarFolder)))
+    }
+
+    @objc private func selectAvatar(_ sender: NSMenuItem) {
+        setAvatar(sender.representedObject as? String ?? "")
+    }
+
+    private func setAvatar(_ name: String) {
+        Settings.avatarName = name
+        avatar.show(name, seedPosition: Self.avatarSeedPosition)
+        refresh()
+    }
+
+    @objc private func openAvatarFolder() {
+        try? FileManager.default.createDirectory(at: AvatarRunner.folder, withIntermediateDirectories: true)
+        NSWorkspace.shared.open(AvatarRunner.folder)
+    }
+
+    // MARK: - 우선 Wi-Fi 자동 전환
+
+    @objc private func toggleWiFiSwitch() {
+        if wifiSwitcher.isRunning { setWiFiSwitch(false); return }
+        if Settings.preferredWiFi.isEmpty { askPreferredWiFi() }
+        if !Settings.preferredWiFi.isEmpty { setWiFiSwitch(true) }
+    }
+
+    private func setWiFiSwitch(_ on: Bool) {
+        Settings.autoSwitchWiFi = on
+        wifiSwitcher.preferred = Settings.preferredWiFi
+        if on { wifiSwitcher.start() } else { wifiSwitcher.stop() }
+        refresh()
+    }
+
+    @objc private func askPreferredWiFi() {
+        let alert = NSAlert()
+        alert.messageText = "우선 Wi-Fi 이름"
+        alert.informativeText = "이 Wi-Fi 가 보이면 그쪽으로 옮깁니다. 한 번 연결해서 맥에 저장된 Wi-Fi 여야 합니다. 대소문자까지 똑같이 적어 주세요."
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
+        field.stringValue = Settings.preferredWiFi
+        alert.accessoryView = field
+        alert.addButton(withTitle: "확인")
+        alert.addButton(withTitle: "취소")
+        NSApp.activate(ignoringOtherApps: true)
+        alert.window.initialFirstResponder = field
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        Settings.preferredWiFi = field.stringValue.trimmingCharacters(in: .whitespaces)
+        wifiSwitcher.preferred = Settings.preferredWiFi
+        if Settings.preferredWiFi.isEmpty { setWiFiSwitch(false) }
+        refresh()
+    }
+
+    @objc private func toggleNetwork() {
+        setNetwork(!networkIndicator.isEnabled)
+    }
+
+    private func setNetwork(_ on: Bool) {
+        Settings.showNetwork = on
+        networkIndicator.setEnabled(on, seedPosition: Self.networkSeedPosition)
+        refresh()
+    }
+
     @objc private func toggleBattery() {
         setBattery(!batteryIndicator.isEnabled)
     }
@@ -806,6 +924,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case "hide-sim-in": hider.simulatedMouseInBar = true
         case "hide-sim-out": hider.simulatedMouseInBar = false
         case "hide-sim-real": hider.simulatedMouseInBar = nil
+        case "wifiswitch-on": if !Settings.preferredWiFi.isEmpty { setWiFiSwitch(true) }
+        case "wifiswitch-off": setWiFiSwitch(false)
+        case let c where c.hasPrefix("avatar="): setAvatar(String(c.dropFirst("avatar=".count)))
+        case "network-on": setNetwork(true)
+        case "network-off": setNetwork(false)
         case "battery-on": setBattery(true)
         case "battery-off": setBattery(false)
         case "battery-panel": batteryIndicator.togglePanel(); refresh()

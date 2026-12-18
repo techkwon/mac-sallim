@@ -29,6 +29,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
+    <key>NSLocationWhenInUseUsageDescription</key><string>우선 Wi-Fi 자동 전환을 켰을 때, 주변 Wi-Fi 이름을 확인하는 데만 씁니다. 위치는 저장하거나 보내지 않습니다.</string>
+    <key>NSLocationUsageDescription</key><string>우선 Wi-Fi 자동 전환을 켰을 때, 주변 Wi-Fi 이름을 확인하는 데만 씁니다. 위치는 저장하거나 보내지 않습니다.</string>
 </dict>
 </plist>
 PLIST
