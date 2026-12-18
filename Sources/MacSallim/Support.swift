@@ -195,6 +195,8 @@ enum Settings {
             "showBattery": true,
             "showNetwork": true,
             "avatarName": "",
+            // 설명 풍선(도움말)이 뜨기까지의 시간(ms). 시스템 기본은 1초쯤이라 줄인다.
+            "NSInitialToolTipDelay": 150,
             "avatarFlipped": false,
             "avatarAsMain": true,
             "panelHidden": [String](),
