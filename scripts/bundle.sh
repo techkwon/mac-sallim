@@ -34,6 +34,12 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 </dict>
 </plist>
 PLIST
-codesign --force --sign - "$APP/Contents/MacOS/MacSallimGuard" >/dev/null 2>&1 || echo "경고: 감시 프로그램 ad-hoc 서명 실패"
-codesign --force --sign - "$APP" >/dev/null 2>&1 || echo "경고: ad-hoc 서명 실패"
+# 로그인 키체인에 "MacSallim Local Signing" 인증서가 있으면 그것으로 서명한다(scripts/make-signing-cert.sh).
+# 같은 인증서로 서명하면 다시 빌드해도 macOS 가 같은 앱으로 보아 위치 권한 같은 허용을 다시 묻지 않는다.
+# 없으면 임시 서명(ad-hoc)으로 만든다.
+SIGN_ID="MacSallim Local Signing"
+if ! security find-identity -p codesigning 2>/dev/null | grep -q "\"$SIGN_ID\""; then SIGN_ID="-"; fi
+codesign --force --sign "$SIGN_ID" "$APP/Contents/MacOS/MacSallimGuard" >/dev/null 2>&1 || echo "경고: 감시 프로그램 서명 실패"
+codesign --force --sign "$SIGN_ID" "$APP" >/dev/null 2>&1 || echo "경고: 앱 서명 실패"
+if [ "$SIGN_ID" = "-" ]; then echo "서명: 임시 서명(ad-hoc)"; else echo "서명: $SIGN_ID"; fi
 echo "$APP"

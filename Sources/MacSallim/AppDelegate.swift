@@ -106,6 +106,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
         batteryIndicator.model.onToggleAwake = { [weak self] in self?.toggleAwake() }
+        batteryIndicator.model.onToggleLowPower = { [weak self] in self?.toggleLowPower() }
+        windows.prefs.setLowPower = { [weak self] in self?.setLowPower($0) }
         batteryIndicator.model.hiddenSections = Set(Settings.panelHidden)
         windows.prefs.setBattery = { [weak self] in self?.setBattery($0) }
         windows.prefs.setNetwork = { [weak self] in self?.setNetwork($0) }
@@ -470,6 +472,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         p.avatarName = Settings.avatarName
         p.avatarAsMain = Settings.avatarAsMain
         p.hide = hider.isEnabled
+        p.lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
         p.hiddenSections = Set(Settings.panelHidden)
         if windows.settingsVisible || p.avatars.isEmpty { p.avatars = AvatarRunner.available() }
         networkItem.state = networkIndicator.isEnabled ? .on : .off

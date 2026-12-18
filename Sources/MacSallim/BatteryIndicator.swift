@@ -11,6 +11,7 @@ final class BatteryModel: ObservableObject {
     var onSelectLimit: ((Int) -> Void)?
     var onSettings: (() -> Void)?
     var onToggleAwake: (() -> Void)?
+    var onToggleLowPower: (() -> Void)?
     @Published var awake = false
     @Published var hiddenSections: Set<String> = []
     func shows(_ s: PanelSection) -> Bool { !hiddenSections.contains(s.rawValue) }
@@ -685,6 +686,23 @@ struct BatteryPanel: View {
                 if let h = r.healthPercent { Text("배터리 건강 \(h)%") }
                 if let c = r.cycleCount { Text("· 충전 \(c)회") }
                 Spacer()
+            }
+            .font(.system(size: 10)).foregroundStyle(.secondary)
+            HStack(spacing: 6) {
+                Button {
+                    model.onToggleLowPower?()
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: r.lowPowerMode ? "leaf.fill" : "leaf").font(.system(size: 10))
+                        Text(r.lowPowerMode ? "저전력 모드 켜짐" : "저전력 모드").font(.system(size: 11, weight: .semibold))
+                            .lineLimit(1).fixedSize()
+                    }
+                    .padding(.horizontal, 9).padding(.vertical, 4)
+                    .background(Capsule().fill(r.lowPowerMode ? Color(nsColor: Pastel.yellow) : Color.primary.opacity(0.09)))
+                    .foregroundStyle(r.lowPowerMode ? Color(nsColor: Pastel.ink) : Color.primary)
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
                 Button {
                     model.onToggleAwake?()
                 } label: {
@@ -699,6 +717,7 @@ struct BatteryPanel: View {
                     .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
+                Spacer()
                 Button {
                     model.onSettings?()
                 } label: {

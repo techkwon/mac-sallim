@@ -25,6 +25,7 @@ final class PrefsModel: ObservableObject {
     @Published var avatars: [String] = []
     @Published var avatarAsMain = true
     @Published var hide = false
+    @Published var lowPower = false
     @Published var hiddenSections: Set<String> = []
 
     var setBattery: (Bool) -> Void = { _ in }
@@ -32,6 +33,7 @@ final class PrefsModel: ObservableObject {
     var setAvatar: (String) -> Void = { _ in }
     var setAvatarAsMain: (Bool) -> Void = { _ in }
     var setHide: (Bool) -> Void = { _ in }
+    var setLowPower: (Bool) -> Void = { _ in }
     var setSection: (PanelSection, Bool) -> Void = { _, _ in }
     var openMaker: () -> Void = {}
     var openMenu: () -> Void = {}
@@ -85,6 +87,10 @@ struct SettingsView: View {
                         Binding(get: { model.avatarAsMain }, set: { model.setAvatarAsMain($0) }))
                 }
                 row("다른 앱 아이콘 숨기기", "‹ 왼쪽의 아이콘을 접어 둬요", Binding(get: { model.hide }, set: { model.setHide($0) }))
+            }
+            card("전력") {
+                row("저전력 모드", "맥이 쓰는 전력을 줄여요. 같은 충전기로 더 빨리 충전돼요.",
+                    Binding(get: { model.lowPower }, set: { model.setLowPower($0) }))
             }
             card("패널에 보일 것") {
                 ForEach(PanelSection.allCases, id: \.rawValue) { section in
