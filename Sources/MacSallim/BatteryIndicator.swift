@@ -12,6 +12,8 @@ final class BatteryModel: ObservableObject {
     var onSettings: (() -> Void)?
     var onToggleAwake: (() -> Void)?
     var onToggleLowPower: (() -> Void)?
+    var onToggleLid: (() -> Void)?
+    @Published var lid = false
     @Published var awake = false
     @Published var hiddenSections: Set<String> = []
     func shows(_ s: PanelSection) -> Bool { !hiddenSections.contains(s.rawValue) }
@@ -689,54 +691,32 @@ struct BatteryPanel: View {
                 Spacer()
             }
             .font(.system(size: 10)).foregroundStyle(.secondary)
-            HStack(spacing: 6) {
-                Button {
-                    model.onToggleLowPower?()
-                } label: {
-                    HStack(spacing: 3) {
-                        Image(systemName: r.lowPowerMode ? "leaf.fill" : "leaf").font(.system(size: 10))
-                        Text(r.lowPowerMode ? "저전력 모드 켜짐" : "저전력 모드").font(.system(size: 11, weight: .semibold))
-                            .lineLimit(1).fixedSize()
-                    }
-                    .padding(.horizontal, 9).padding(.vertical, 4)
-                    .background(Capsule().fill(r.lowPowerMode ? Color(nsColor: Pastel.yellow) : Color.primary.opacity(0.09)))
-                    .foregroundStyle(r.lowPowerMode ? Color(nsColor: Pastel.ink) : Color.primary)
-                    .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                Button {
-                    model.onToggleAwake?()
-                } label: {
-                    HStack(spacing: 3) {
-                        Image(systemName: model.awake ? "sun.max.fill" : "moon.zzz").font(.system(size: 10))
-                        Text(model.awake ? "화면 켜 두는 중" : "화면 켜 두기").font(.system(size: 11, weight: .semibold))
-                            .lineLimit(1).fixedSize()
-                    }
-                    .padding(.horizontal, 9).padding(.vertical, 4)
-                    .background(Capsule().fill(model.awake ? Color(nsColor: Pastel.yellow) : Color.primary.opacity(0.09)))
-                    .foregroundStyle(model.awake ? Color(nsColor: Pastel.ink) : Color.primary)
-                    .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                Spacer()
-                Button {
-                    model.onSettings?()
-                } label: {
-                    HStack(spacing: 3) {
-                        Image(systemName: "gearshape.fill").font(.system(size: 10))
-                        Text("설정").font(.system(size: 11, weight: .semibold))
-                    }
-                    .padding(.horizontal, 9).padding(.vertical, 4)
-                    .background(Capsule().fill(Color.primary.opacity(0.09)))
-                    .foregroundStyle(.primary)
-                    .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
+            HStack(spacing: 5) {
+                pill(model.awake ? "sun.max.fill" : "moon.zzz", "화면 켜 두기", model.awake) { model.onToggleAwake?() }
+                pill(model.lid ? "laptopcomputer" : "laptopcomputer.slash", "덮개 닫아도 켜 두기", model.lid) { model.onToggleLid?() }
+                pill(r.lowPowerMode ? "leaf.fill" : "leaf", "저전력", r.lowPowerMode) { model.onToggleLowPower?() }
+                Spacer(minLength: 0)
+                pill("gearshape.fill", "설정", false) { model.onSettings?() }
             }
             .font(.system(size: 10)).foregroundStyle(.secondary)
         }
         .padding(14)
         .background(Aurora(time: time, colors: colors))
+    }
+
+    /// 패널 아래의 알약 버튼. 켜져 있으면 노란색.
+    private func pill(_ symbol: String, _ title: String, _ on: Bool, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 3) {
+                Image(systemName: symbol).font(.system(size: 10))
+                Text(title).font(.system(size: 11, weight: .semibold)).lineLimit(1).fixedSize()
+            }
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            .background(Capsule().fill(on ? Color(nsColor: Pastel.yellow) : Color.primary.opacity(0.09)))
+            .foregroundStyle(on ? Color(nsColor: Pastel.ink) : Color.primary)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
 
     // 시스템: CPU, 메모리, 저장 공간

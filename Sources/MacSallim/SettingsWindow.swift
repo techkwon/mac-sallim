@@ -26,6 +26,8 @@ final class PrefsModel: ObservableObject {
     @Published var avatarAsMain = true
     @Published var hide = false
     @Published var lowPower = false
+    @Published var awake = false
+    @Published var lid = false
     @Published var hiddenSections: Set<String> = []
 
     var setBattery: (Bool) -> Void = { _ in }
@@ -34,6 +36,8 @@ final class PrefsModel: ObservableObject {
     var setAvatarAsMain: (Bool) -> Void = { _ in }
     var setHide: (Bool) -> Void = { _ in }
     var setLowPower: (Bool) -> Void = { _ in }
+    var toggleAwake: () -> Void = {}
+    var toggleLid: () -> Void = {}
     var setSection: (PanelSection, Bool) -> Void = { _, _ in }
     var openMaker: () -> Void = {}
     var openMenu: () -> Void = {}
@@ -88,7 +92,11 @@ struct SettingsView: View {
                 }
                 row("다른 앱 아이콘 숨기기", "‹ 왼쪽의 아이콘을 접어 둬요", Binding(get: { model.hide }, set: { model.setHide($0) }))
             }
-            card("전력") {
+            card("깨어 있기와 전력") {
+                row("화면 켜 두기", "화면이 꺼지거나 맥이 잠들지 않게 해요.",
+                    Binding(get: { model.awake }, set: { _ in model.toggleAwake() }))
+                row("덮개 닫아도 깨어 있기", "덮개를 닫아도 작업이 계속 돌아가요. 가방에 넣기 전에는 꺼 주세요.",
+                    Binding(get: { model.lid }, set: { _ in model.toggleLid() }))
                 row("저전력 모드", "맥이 쓰는 전력을 줄여요. 같은 충전기로 더 빨리 충전돼요.",
                     Binding(get: { model.lowPower }, set: { model.setLowPower($0) }))
             }
@@ -99,7 +107,7 @@ struct SettingsView: View {
                 }
             }
             HStack {
-                Text("화면 켜 두기, 덮개 모드, 충전 한도, 단축키는 메뉴에 있어요.")
+                Text("지속 시간, 덮개 모드 안전장치, 충전 한도, 단축키는 메뉴에 있어요.")
                     .font(.system(size: 11)).foregroundStyle(.secondary)
                 Spacer()
                 Button("전체 메뉴 열기") { model.openMenu() }

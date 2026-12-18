@@ -108,6 +108,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         batteryIndicator.model.onToggleAwake = { [weak self] in self?.toggleAwake() }
         batteryIndicator.model.onToggleLowPower = { [weak self] in self?.toggleLowPower() }
         windows.prefs.setLowPower = { [weak self] in self?.setLowPower($0) }
+        batteryIndicator.model.onToggleLid = { [weak self] in self?.toggleLid() }
+        windows.prefs.toggleAwake = { [weak self] in self?.toggleAwake() }
+        windows.prefs.toggleLid = { [weak self] in self?.toggleLid() }
         batteryIndicator.model.hiddenSections = Set(Settings.panelHidden)
         windows.prefs.setBattery = { [weak self] in self?.setBattery($0) }
         windows.prefs.setNetwork = { [weak self] in self?.setNetwork($0) }
@@ -466,6 +469,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         batteryItem.state = batteryIndicator.isEnabled ? .on : .off
         syncMainIcon()
         batteryIndicator.model.awake = awake.isHeld
+        batteryIndicator.model.lid = lidWanted
+        windows.prefs.awake = awake.isHeld
+        windows.prefs.lid = lidWanted
         let p = windows.prefs
         p.battery = batteryIndicator.isEnabled
         p.network = networkIndicator.isEnabled
