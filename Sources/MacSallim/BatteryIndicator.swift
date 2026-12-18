@@ -106,10 +106,11 @@ enum Pastel {
 }
 
 enum BatteryPalette {
-    /// 충전 중 녹색, 저전력 모드 노란색, 20% 이하 분홍빛 빨강, 그 밖에는 nil(글자색)
+    /// 저전력 모드 노란색, 충전 중 녹색, 20% 이하 분홍빛 빨강, 그 밖에는 nil(글자색).
+    /// 저전력 모드에서 충전 중이면 노란색에 번개가 붙는다(번개는 glyph 가 따로 그린다).
     static func accent(_ r: BatteryReading) -> NSColor? {
-        if r.isCharging { return Pastel.green }
         if r.lowPowerMode { return Pastel.yellow }
+        if r.isCharging { return Pastel.green }
         if r.percent <= 20, !r.onAC { return Pastel.coral }
         return nil
     }
