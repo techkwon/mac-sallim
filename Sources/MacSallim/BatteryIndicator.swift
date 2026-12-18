@@ -691,12 +691,14 @@ struct BatteryPanel: View {
                 Spacer()
             }
             .font(.system(size: 10)).foregroundStyle(.secondary)
-            HStack(spacing: 5) {
-                pill(model.awake ? "sun.max.fill" : "moon.zzz", "화면 켜 두기", model.awake) { model.onToggleAwake?() }
-                pill(model.lid ? "laptopcomputer" : "laptopcomputer.slash", "덮개 닫아도 켜 두기", model.lid) { model.onToggleLid?() }
-                pill(r.lowPowerMode ? "leaf.fill" : "leaf", "저전력", r.lowPowerMode) { model.onToggleLowPower?() }
-                Spacer(minLength: 0)
-                pill("gearshape.fill", "설정", false) { model.onSettings?() }
+            // 두 줄로 나눈다: 한 줄에 넷을 넣으면 패널 너비를 넘어 전체 배치가 밀린다
+            HStack(spacing: 6) {
+                pill(model.awake ? "sun.max.fill" : "moon.zzz", "화면 켜 두기", model.awake, wide: true) { model.onToggleAwake?() }
+                pill(model.lid ? "laptopcomputer" : "laptopcomputer.slash", "덮개 닫아도 켜 두기", model.lid, wide: true) { model.onToggleLid?() }
+            }
+            HStack(spacing: 6) {
+                pill(r.lowPowerMode ? "leaf.fill" : "leaf", "저전력 모드", r.lowPowerMode, wide: true) { model.onToggleLowPower?() }
+                pill("gearshape.fill", "설정", false, wide: true) { model.onSettings?() }
             }
             .font(.system(size: 10)).foregroundStyle(.secondary)
         }
@@ -705,13 +707,14 @@ struct BatteryPanel: View {
     }
 
     /// 패널 아래의 알약 버튼. 켜져 있으면 노란색.
-    private func pill(_ symbol: String, _ title: String, _ on: Bool, _ action: @escaping () -> Void) -> some View {
+    private func pill(_ symbol: String, _ title: String, _ on: Bool, wide: Bool = false, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 3) {
+            HStack(spacing: 4) {
                 Image(systemName: symbol).font(.system(size: 10))
-                Text(title).font(.system(size: 11, weight: .semibold)).lineLimit(1).fixedSize()
+                Text(title).font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
             }
-            .padding(.horizontal, 8).padding(.vertical, 4)
+            .frame(maxWidth: wide ? .infinity : nil)
+            .padding(.horizontal, 8).padding(.vertical, 5)
             .background(Capsule().fill(on ? Color(nsColor: Pastel.yellow) : Color.primary.opacity(0.09)))
             .foregroundStyle(on ? Color(nsColor: Pastel.ink) : Color.primary)
             .contentShape(Capsule())
