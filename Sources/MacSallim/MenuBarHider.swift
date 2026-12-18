@@ -212,7 +212,9 @@ final class MenuBarHider: NSObject, NSMenuDelegate {
                   layer <= Int(CGWindowLevelForKey(.popUpMenuWindow)),
                   let b = w[kCGWindowBounds as String] as? [String: CGFloat],
                   let y = b["Y"], let width = b["Width"], let height = b["Height"] else { continue }
-            if width > 20, height > 20, y <= barHeight + 24 { return true }
+            // 메뉴와 팝오버는 메뉴 막대 아래쪽에서 시작한다. 화면 맨 위(y=0)부터 덮는 창은
+            // 노치 둘레에 늘 떠 있는 다른 앱의 장식 창이라 메뉴가 아니다(이런 창 때문에 영영 안 접히던 문제).
+            if width > 20, height > 20, y > 10, y <= barHeight + 24 { return true }
         }
         return false
     }
