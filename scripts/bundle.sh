@@ -14,6 +14,8 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_DIR/MacSallim" "$APP/Contents/MacOS/MacSallim"
 cp "$BIN_DIR/MacSallimGuard" "$APP/Contents/MacOS/MacSallimGuard"
 cp scripts/lid-helper.sh "$APP/Contents/Resources/lid-helper.sh"
+# 앱 아이콘(경고 창에도 이 그림이 나온다). 다시 그리려면: swift scripts/make-icon.swift
+[ -f Resources/AppIcon.icns ] && cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -23,6 +25,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <key>CFBundleName</key><string>MacSallim</string>
     <key>CFBundleDisplayName</key><string>맥살림</string>
     <key>CFBundleExecutable</key><string>MacSallim</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>0.1.0</string>
     <key>CFBundleVersion</key><string>1</string>
