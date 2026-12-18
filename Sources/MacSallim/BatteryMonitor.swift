@@ -76,6 +76,8 @@ enum BatteryMonitor {
             if let v = int(t, "SystemLoad") { r.systemWatts = Double(v) / 1000 }
             if let v = int(t, "BatteryPower") { r.batteryWatts = Double(v) / 1000 }
         }
+        // 전원이 빠져 있으면 배터리는 충전될 수 없다. 뽑은 직후 측정값이 잠깐 양수로 남는 경우를 바로잡는다.
+        if !r.onAC, r.batteryWatts > 0 { r.batteryWatts = -r.batteryWatts }
         if let b = d["BatteryData"] as? [String: Any] {
             r.rawCurrent = int(b, "AppleRawCurrentCapacity")
             r.rawMax = int(b, "AppleRawMaxCapacity")

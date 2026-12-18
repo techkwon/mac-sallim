@@ -691,6 +691,7 @@ struct BatteryPanel: View {
                     HStack(spacing: 3) {
                         Image(systemName: model.awake ? "sun.max.fill" : "moon.zzz").font(.system(size: 10))
                         Text(model.awake ? "화면 켜 두는 중" : "화면 켜 두기").font(.system(size: 11, weight: .semibold))
+                            .lineLimit(1).fixedSize()
                     }
                     .padding(.horizontal, 9).padding(.vertical, 4)
                     .background(Capsule().fill(model.awake ? Color(nsColor: Pastel.yellow) : Color.primary.opacity(0.09)))
