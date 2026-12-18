@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let wifiSwitcher = WiFiSwitcher()
     private var wifiSwitchItem: NSMenuItem!
     private var wifiNameItem: NSMenuItem!
+    private var lowPowerItem: NSMenuItem!
     static let avatarSeedPosition = 220.0
     static let networkSeedPosition = 150.0
     /// 배터리 표시기의 첫 자리: 앱 아이콘 바로 왼쪽(구분선보다는 오른쪽이라 숨김 대상이 아니다)
@@ -89,6 +90,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         batteryIndicator.model.limits = chargeLimits.sorted()
         batteryIndicator.model.onSelectLimit = { [weak self] value in self?.setChargeLimit(value) }
+        batteryIndicator.model.onSettings = { [weak self] in self?.showSettingsMenu() }
         batteryIndicator.setEnabled(Settings.showBattery, seedPosition: Self.batterySeedPosition)
         networkIndicator.onClick = { [weak self] view in self?.batteryIndicator.togglePanel(anchor: view) }
         networkIndicator.setEnabled(Settings.showNetwork, seedPosition: Self.networkSeedPosition)
@@ -209,6 +211,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         hideItem = item("메뉴 막대 아이콘 숨기기", #selector(toggleHide))
         batteryItem = item("배터리 표시기 (누르면 전력 패널)", #selector(toggleBattery))
         networkItem = item("Wi-Fi 속도 표시기", #selector(toggleNetwork))
+        lowPowerItem = item("저전력 모드", #selector(toggleLowPower))
         avatarItem = NSMenuItem(title: "달리는 캐릭터", action: nil, keyEquivalent: "")
         avatarItem.submenu = avatarMenu
         wifiSwitchItem = item("", #selector(toggleWiFiSwitch))
@@ -248,7 +251,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for i in [statusLine, noteLine, .separator(),
                   awakeItem!, lidItem!, heatLine, .separator(),
                   durationItem, lidSettings, .separator(),
-                  batteryLine, chargeItem!, keepEightyItem!, batteryItem!, .separator(),
+                  batteryLine, chargeItem!, keepEightyItem!, lowPowerItem!, batteryItem!, .separator(),
                   networkItem!, wifiSwitchItem!, wifiNameItem!, .separator(),
                   avatarItem!, .separator(),
                   hideItem!, hideHelpLine, .separator(),
@@ -423,6 +426,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         hideItem.state = hider.isEnabled ? .on : .off
         batteryItem.state = batteryIndicator.isEnabled ? .on : .off
         networkItem.state = networkIndicator.isEnabled ? .on : .off
+        lowPowerItem.state = ProcessInfo.processInfo.isLowPowerModeEnabled ? .on : .off
         let wifiName = Settings.preferredWiFi
         wifiSwitchItem.title = wifiName.isEmpty ? "우선 Wi-Fi 가 보이면 자동 전환"
             : "\(wifiName) 보이면 자동 전환" + (wifiSwitcher.isRunning ? " (\(wifiSwitcher.state.rawValue))" : "")
@@ -454,6 +458,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         dict["cpuPercent"] = Int(avatar.cpuPercent.rounded())
         dict["wifiSwitch"] = wifiSwitcher.state.rawValue
         dict["wifiSwitchMessage"] = wifiSwitcher.lastMessage
+        dict["lowPowerMode"] = ProcessInfo.processInfo.isLowPowerModeEnabled
         dict["networkIndicator"] = networkIndicator.isEnabled
         dict["networkIndicatorFrame"] = networkIndicator.frameDescription
         dict["batteryIndicator"] = batteryIndicator.isEnabled
@@ -704,6 +709,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: - 기능 4: 메뉴 막대 아이콘 숨기기
 
+    // MARK: - 저전력 모드
+
+    @objc private func toggleLowPower() {
+        setLowPower(!ProcessInfo.processInfo.isLowPowerModeEnabled)
+    }
+
+    /// 저전력 모드는 `pmset -a lowpowermode` 로만 바꿀 수 있고 root 가 필요하다. 덮개 모드와 같은 도우미 규칙을 쓴다.
+    private func setLowPower(_ on: Bool) {
+        let args = ["-n", "/usr/bin/pmset", "-a", "lowpowermode", on ? "1" : "0"]
+        // 예전에 설치한 도우미에는 저전력 모드 규칙이 없다. 그때는 도우미를 다시 설치한다(관리자 인증 한 번).
+        let r = runCommand("/usr/bin/sudo", args)
+        if r.status != 0, r.output.contains("password") {
+            let alert = NSAlert()
+            alert.messageText = "도우미를 한 번 다시 설치해야 해요"
+            alert.informativeText = "저전력 모드를 바꾸려면 관리자 권한이 필요합니다. 도우미를 다시 설치하면 다음부터는 묻지 않습니다. 이어서 macOS 가 관리자 인증을 요청합니다."
+            alert.addButton(withTitle: "다시 설치")
+            alert.addButton(withTitle: "취소")
+            NSApp.activate(ignoringOtherApps: true)
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+            runHelper(.install) { [weak self] ok in if ok { self?.setLowPower(on) } }
+            return
+        }
+        note = r.status == 0 ? (on ? "저전력 모드를 켰어요." : "저전력 모드를 껐어요.")
+                             : "저전력 모드를 바꾸지 못했어요: \(r.output.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100))"
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.refresh() }
+        refresh()
+    }
+
     // MARK: - 달리는 캐릭터
 
     private func rebuildAvatarMenu() {
@@ -721,6 +754,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add(AvatarRunner.builtInName, AvatarRunner.builtInName)
         for name in AvatarRunner.available() { add(name, name) }
         avatarMenu.addItem(.separator())
+        let flip = item("좌우 뒤집기", #selector(toggleAvatarFlip))
+        flip.state = Settings.avatarFlipped ? .on : .off
+        avatarMenu.addItem(flip)
+        let slow = item("바쁠수록 느리게 달리기", #selector(toggleAvatarSlow))
+        slow.state = Settings.avatarSlowUnderLoad ? .on : .off
+        avatarMenu.addItem(slow)
+        avatarMenu.addItem(.separator())
         avatarMenu.addItem(item("내 캐릭터 폴더 열기…", #selector(openAvatarFolder)))
     }
 
@@ -732,6 +772,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Settings.avatarName = name
         avatar.show(name, seedPosition: Self.avatarSeedPosition)
         refresh()
+    }
+
+    @objc private func toggleAvatarFlip() {
+        Settings.avatarFlipped.toggle()
+        avatar.applyOptions()
+        refresh()
+    }
+
+    @objc private func toggleAvatarSlow() {
+        Settings.avatarSlowUnderLoad.toggle()
+        avatar.applyOptions()
+        refresh()
+    }
+
+    /// 패널의 설정 버튼: 패널을 닫고 맥살림 메뉴를 그 자리에 띄운다
+    private func showSettingsMenu() {
+        let at = NSEvent.mouseLocation
+        batteryIndicator.closePanel()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+            guard let self else { return }
+            self.refresh()
+            self.menu.popUp(positioning: nil, at: at, in: nil)
+        }
     }
 
     @objc private func openAvatarFolder() {
@@ -927,6 +990,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case "wifiswitch-on": if !Settings.preferredWiFi.isEmpty { setWiFiSwitch(true) }
         case "wifiswitch-off": setWiFiSwitch(false)
         case let c where c.hasPrefix("avatar="): setAvatar(String(c.dropFirst("avatar=".count)))
+        case "lowpower-on": setLowPower(true)
+        case "lowpower-off": setLowPower(false)
         case "network-on": setNetwork(true)
         case "network-off": setNetwork(false)
         case "battery-on": setBattery(true)

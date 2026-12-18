@@ -19,7 +19,6 @@ final class AvatarRunner: NSObject {
     private let spriteLayer = CALayer()
     private var layerSpeed: Float = 1
     private var cpuTimer: Timer?
-    private var lastTicks: (busy: Double, total: Double)?
     private(set) var cpuPercent = 0.0
     private(set) var currentName = ""
 
@@ -169,12 +168,14 @@ final class AvatarRunner: NSObject {
         CATransaction.setDisableActions(true)
         spriteLayer.frame = NSRect(x: (button.bounds.width - size.width) / 2, y: (button.bounds.height - size.height) / 2,
                                    width: size.width, height: size.height)
+        spriteLayer.transform = Settings.avatarFlipped ? CATransform3DMakeScale(-1, 1, 1) : CATransform3DIdentity
         CATransaction.commit()
     }
 
-    /// CPU 0% 에서 1배(초당 4장), 100% 에서 7.5배(초당 30장)
+    /// CPU 0% 에서 1배(초당 4장), 100% 에서 7.5배(초당 30장). "바쁠수록 느리게"면 반대.
     private func applySpeed(force: Bool = false) {
-        let load = max(0, min(1, cpuPercent / 100))
+        var load = max(0, min(1, cpuPercent / 100))
+        if Settings.avatarSlowUnderLoad { load = 1 - load }
         let target = Float(1 + 6.5 * pow(load, 0.7))
         guard force || abs(target - layerSpeed) / layerSpeed > 0.12 else { return }
         // 빠르기를 바꿔도 그림이 튀지 않게 지금 시각을 기준으로 다시 잡는다
@@ -186,23 +187,17 @@ final class AvatarRunner: NSObject {
         layoutSprite()
     }
 
+    private let system = SystemMonitor()
+
     private func sampleCPU() {
-        var info = host_cpu_load_info()
-        var count = mach_msg_type_number_t(MemoryLayout<host_cpu_load_info>.stride / MemoryLayout<integer_t>.stride)
-        let result = withUnsafeMutablePointer(to: &info) {
-            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
-                host_statistics(mach_host_self(), HOST_CPU_LOAD_INFO, $0, &count)
-            }
-        }
-        guard result == KERN_SUCCESS else { return }
-        let user = Double(info.cpu_ticks.0), system = Double(info.cpu_ticks.1)
-        let idle = Double(info.cpu_ticks.2), nice = Double(info.cpu_ticks.3)
-        let busy = user + system + nice, total = busy + idle
-        if let last = lastTicks, total > last.total {
-            cpuPercent = (busy - last.busy) / (total - last.total) * 100
-            item?.button?.toolTip = String(format: "CPU %.0f%%", cpuPercent)
-            applySpeed()
-        }
-        lastTicks = (busy, total)
+        cpuPercent = system.cpu()
+        item?.button?.toolTip = String(format: "CPU %.0f%%", cpuPercent)
+        applySpeed()
+    }
+
+    /// 좌우 뒤집기·빠르기 방식 설정이 바뀌었을 때
+    func applyOptions() {
+        layoutSprite()
+        applySpeed(force: true)
     }
 }

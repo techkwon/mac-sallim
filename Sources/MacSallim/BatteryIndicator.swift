@@ -9,6 +9,8 @@ final class BatteryModel: ObservableObject {
     @Published var limitDisabled = false
     @Published var limits: [Int] = []
     var onSelectLimit: ((Int) -> Void)?
+    var onSettings: (() -> Void)?
+    @Published var system = SystemReading()
     /// 패널을 열 때마다 올라간다(여는 애니메이션을 다시 시작하는 신호)
     @Published var openTick = 0
     /// 패널이 화면에 있을 때만 움직임을 그린다
@@ -122,6 +124,7 @@ final class BatteryIndicator: NSObject, NSPopoverDelegate {
     private var netTimer: Timer?
     private var topBusy = false
     private let network = NetworkMonitor()
+    private let system = SystemMonitor()
 
     var isEnabled: Bool { item != nil }
     var isPanelOpen: Bool { popover.isShown }
@@ -279,9 +282,11 @@ final class BatteryIndicator: NSObject, NSPopoverDelegate {
         model.upHistory = []
         network.reset()
         model.wifi = network.read()
+        model.system = system.read()
         let t = Timer(timeInterval: 2, repeats: true) { [weak self] _ in
             self?.refresh()
             self?.sampleEnergyUsers()
+            if let self { self.model.system = self.system.read() }
         }
         let net = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
             guard let self else { return }
@@ -292,6 +297,10 @@ final class BatteryIndicator: NSObject, NSPopoverDelegate {
         RunLoop.main.add(t, forMode: .common)
         fastTimer = t
         sampleEnergyUsers()
+    }
+
+    func closePanel() {
+        if popover.isShown { popover.performClose(nil) }
     }
 
     func popoverDidClose(_ notification: Notification) {
@@ -628,6 +637,8 @@ struct BatteryPanel: View {
                 }
             }
 
+            systemSection()
+
             wifiSection(time: time)
 
             // 충전 한도
@@ -666,12 +677,57 @@ struct BatteryPanel: View {
                 if let h = r.healthPercent { Text("배터리 건강 \(h)%") }
                 if let c = r.cycleCount { Text("· 충전 \(c)회") }
                 Spacer()
-                Text("앱 수치는 에너지 영향(상대값)")
+                Button {
+                    model.onSettings?()
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "gearshape.fill").font(.system(size: 10))
+                        Text("설정").font(.system(size: 11, weight: .semibold))
+                    }
+                    .padding(.horizontal, 9).padding(.vertical, 4)
+                    .background(Capsule().fill(Color.primary.opacity(0.09)))
+                    .foregroundStyle(.primary)
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
             }
             .font(.system(size: 10)).foregroundStyle(.secondary)
         }
         .padding(14)
         .background(Aurora(time: time, colors: colors))
+    }
+
+    // 시스템: CPU, 메모리, 저장 공간
+    @ViewBuilder
+    private func systemSection() -> some View {
+        let sys = model.system
+        HStack(spacing: 8) {
+            meter("cpu", "CPU", String(format: "%.0f%%", sys.cpuPercent), sys.cpuPercent / 100, Color(nsColor: Pastel.coral))
+            meter("memorychip", "메모리", String(format: "%.0f%%", sys.memoryPercent), sys.memoryPercent / 100, Color(nsColor: Pastel.lavender))
+            meter("internaldrive", "남은 공간", String(format: "%.0fGB", sys.diskFreeGB), sys.diskPercentUsed / 100, Color(nsColor: Pastel.teal))
+        }
+    }
+
+    private func meter(_ symbol: String, _ title: String, _ value: String, _ fraction: Double, _ tint: Color) -> some View {
+        HStack(spacing: 7) {
+            ZStack {
+                Circle().stroke(Color.primary.opacity(0.1), lineWidth: 4)
+                Circle().trim(from: 0, to: max(0.02, min(1, fraction)))
+                    .stroke(tint, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .animation(.spring(response: 0.6, dampingFraction: 0.8), value: fraction)
+                Image(systemName: symbol).font(.system(size: 9, weight: .semibold)).foregroundStyle(.secondary)
+            }
+            .frame(width: 28, height: 28)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).font(.system(size: 10)).foregroundStyle(.secondary)
+                Text(value).font(.system(size: 13, weight: .bold, design: .rounded).monospacedDigit())
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(7)
+        .frame(maxWidth: .infinity)
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(0.06)))
     }
 
     // Wi-Fi: 연결 상태, 신호, 지금 오가는 속도

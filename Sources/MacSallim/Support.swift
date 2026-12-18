@@ -195,6 +195,8 @@ enum Settings {
             "showBattery": true,
             "showNetwork": true,
             "avatarName": "",
+            "avatarFlipped": false,
+            "avatarSlowUnderLoad": false,
             "preferredWiFi": "",
             "autoSwitchWiFi": false,
         ])
@@ -249,6 +251,14 @@ enum Settings {
     static var avatarName: String {
         get { d.string(forKey: "avatarName") ?? "" }
         set { d.set(newValue, forKey: "avatarName") }
+    }
+    static var avatarFlipped: Bool {
+        get { d.bool(forKey: "avatarFlipped") }
+        set { d.set(newValue, forKey: "avatarFlipped") }
+    }
+    static var avatarSlowUnderLoad: Bool {
+        get { d.bool(forKey: "avatarSlowUnderLoad") }
+        set { d.set(newValue, forKey: "avatarSlowUnderLoad") }
     }
     static var preferredWiFi: String {
         get { d.string(forKey: "preferredWiFi") ?? "" }

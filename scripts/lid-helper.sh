@@ -6,7 +6,7 @@
 #
 # install 이 하는 일은 두 가지뿐이다.
 #  1) /private/etc/sudoers.d/macsallim-lid
-#     이 사용자가 "pmset -a disablesleep 0" 과 "... 1" 두 명령만 비밀번호 없이 실행하게 허용
+#     이 사용자가 "pmset -a disablesleep 0/1" 과 "pmset -a lowpowermode 0/1" 네 명령만 비밀번호 없이 실행하게 허용
 #  2) /Library/LaunchDaemons/com.techkwon.macsallim.resetsleep.plist
 #     맥을 켤 때마다 disablesleep 을 0 으로 되돌림(앱이 복구하지 못한 경우의 마지막 안전망)
 set -eu
@@ -34,8 +34,8 @@ install)
 
     tmp=$(/usr/bin/mktemp /private/tmp/macsallim-sudoers.XXXXXX)
     {
-        echo "# 맥살림(MacSallim) 덮개 모드: 잠자기 차단 켜기/끄기 두 명령만 허용"
-        echo "#$uid ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1"
+        echo "# 맥살림(MacSallim): 잠자기 차단 켜기/끄기, 저전력 모드 켜기/끄기 네 명령만 허용"
+        echo "#$uid ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1, /usr/bin/pmset -a lowpowermode 0, /usr/bin/pmset -a lowpowermode 1"
     } > "$tmp"
     # 문법이 틀린 sudoers 파일은 sudo 전체를 망가뜨리므로 반드시 검사 후 설치한다.
     /usr/sbin/visudo -cf "$tmp" >/dev/null

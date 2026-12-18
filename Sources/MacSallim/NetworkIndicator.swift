@@ -54,12 +54,16 @@ final class NetworkIndicator: NSObject {
         guard let button = item?.button else { return }
         let w = monitor.read()
         let down = Self.compact(w.downBps), up = Self.compact(w.upBps)
-        let key = "\(w.powerOn)|\(w.connected)|\(w.bars)|\(down)|\(up)|\(w.upBps > w.downBps * 1.5)"
+        let key = "\(w.powerOn)|\(w.connected)|\(w.bars)"
+        defer { lastKey = key }
+        button.toolTip = tooltip(w)
         guard key != lastKey else { return }
-        lastKey = key
         button.image = Self.glyph(w, down: down, up: up)
-        button.toolTip = !w.powerOn ? "Wi-Fi 꺼짐" : (w.connected
-            ? "Wi-Fi 신호 \(w.quality) (\(w.rssi)dBm) · 링크 \(Int(w.linkMbps))Mbps\n받는 속도 \(WiFiReading.speed(w.downBps)) · 보내는 속도 \(WiFiReading.speed(w.upBps))"
+    }
+
+    private func tooltip(_ w: WiFiReading) -> String {
+        !w.powerOn ? "Wi-Fi 꺼짐" : (w.connected
+            ? "\(w.name ?? "Wi-Fi") · 신호 \(w.quality) (\(w.rssi)dBm) · 링크 \(Int(w.linkMbps))Mbps\n받는 속도 \(WiFiReading.speed(w.downBps)) · 보내는 속도 \(WiFiReading.speed(w.upBps))"
             : "Wi-Fi 연결 안 됨")
     }
 
@@ -83,29 +87,16 @@ final class NetworkIndicator: NSObject {
         }
     }
 
-    /// 기본 Wi-Fi 아이콘(신호 세기만큼 칸이 찬다) 옆에 속도 숫자 하나를 붙인다. 아이콘 색이 신호 상태다.
-    /// 숫자는 받는 속도와 보내는 속도 중 큰 쪽이다(둘 다는 도움말 풍선과 패널에 나온다).
+    /// 기본 Wi-Fi 아이콘만 그린다. 색이 신호 상태이고(좋음 파랑, 보통 노랑, 약함 복숭아, 끊김 분홍빛 빨강),
+    /// 칸 수가 신호 세기다. 속도는 도움말 풍선과 패널에 나온다.
     static func glyph(_ w: WiFiReading, down: String, up: String) -> NSImage {
-        let value = w.connected ? (w.upBps > w.downBps ? up : down) : ""
         let tint = color(w) ?? NSColor.labelColor.withAlphaComponent(0.45)
-        let config = NSImage.SymbolConfiguration(pointSize: 13.5, weight: .semibold)
+        let config = NSImage.SymbolConfiguration(pointSize: 14.5, weight: .semibold)
             .applying(NSImage.SymbolConfiguration(paletteColors: [tint]))
         let symbol: NSImage? = w.connected
             ? NSImage(systemSymbolName: "wifi", variableValue: Double(w.bars) / 4, accessibilityDescription: nil)?.withSymbolConfiguration(config)
             : NSImage(systemSymbolName: "wifi.slash", accessibilityDescription: nil)?.withSymbolConfiguration(config)
-        let font = BatteryIndicator.roundedFont(10.5, .bold)
-        // 숫자 폭이 바뀔 때 옆 아이콘이 흔들리지 않게 가장 긴 표기("999K") 폭으로 고정한다
-        let textWidth = w.connected ? ("999K" as NSString).size(withAttributes: [.font: font]).width : 0
-        let symbolSize = symbol?.size ?? NSSize(width: 18, height: 14)
-        let width = symbolSize.width + (w.connected ? 3 + textWidth : 0) + 1
-        let image = NSImage(size: NSSize(width: width, height: 16), flipped: false) { _ in
-            symbol?.draw(in: NSRect(x: 0, y: (16 - symbolSize.height) / 2, width: symbolSize.width, height: symbolSize.height))
-            guard w.connected else { return true }
-            let size = (value as NSString).size(withAttributes: [.font: font])
-            (value as NSString).draw(at: NSPoint(x: width - size.width - 0.5, y: (16 - size.height) / 2 + 0.3),
-                                     withAttributes: [.font: font, .foregroundColor: NSColor.labelColor])
-            return true
-        }
+        let image = symbol ?? NSImage(size: NSSize(width: 18, height: 14))
         image.isTemplate = false
         return image
     }
